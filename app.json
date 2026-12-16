@@ -35,6 +35,12 @@
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow DancehallEvents.com to access your photos to upload event flyers."
+        }
       ]
     ],
     "experiments": {

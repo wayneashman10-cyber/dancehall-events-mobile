@@ -1,4 +1,7 @@
-import { EventCategory, EventCountry, EventWhen } from '@/types/events';
+import type { EventCategory, EventCountry, EventWhen } from '@/types/events';
+
+export const AUTOFILL_ENDPOINT = 'https://www.dancehallevents.com/wp-json/dhe/v1/autofill';
+const AUTOFILL_TIMEOUT_MS = 12000;
 
 export interface ParsedFlyerFields {
   title: string;
@@ -13,13 +16,68 @@ export interface ParsedFlyerFields {
   sound: string;
   organizer: string;
   description: string;
+  source?: 'server' | 'local';
+}
+
+const VALID_COUNTRIES: ReadonlySet<EventCountry> = new Set(['US', 'JM', 'UK', 'CA']);
+const VALID_WHEN: ReadonlySet<EventWhen> = new Set(['today', 'tomorrow', 'weekend']);
+const VALID_CATEGORIES: ReadonlySet<EventCategory> = new Set([
+  'Sound Clash',
+  'Sound System Session',
+  'Day Party',
+  'Stage Show',
+  'Street Dance',
+]);
+
+function normalizeCountry(value: unknown, fallback: EventCountry): EventCountry {
+  if (typeof value !== 'string') return fallback;
+  const upper = value.trim().toUpperCase();
+  if (VALID_COUNTRIES.has(upper as EventCountry)) return upper as EventCountry;
+  if (/jamaica/i.test(value)) return 'JM';
+  if (/united kingdom|britain|england|london/i.test(value)) return 'UK';
+  if (/canada|toronto/i.test(value)) return 'CA';
+  if (/united states|usa/i.test(value)) return 'US';
+  return fallback;
+}
+
+function normalizeWhen(value: unknown, fallback: EventWhen): EventWhen {
+  if (typeof value !== 'string') return fallback;
+  const lower = value.trim().toLowerCase();
+  if (VALID_WHEN.has(lower as EventWhen)) return lower as EventWhen;
+  if (/tonight|today/.test(lower)) return 'today';
+  if (/tomorrow/.test(lower)) return 'tomorrow';
+  if (/weekend|saturday|sunday|friday/.test(lower)) return 'weekend';
+  return fallback;
+}
+
+function normalizeCategory(value: unknown, fallback: EventCategory): EventCategory {
+  if (typeof value !== 'string') return fallback;
+  const trimmed = value.trim();
+  if (VALID_CATEGORIES.has(trimmed as EventCategory)) return trimmed as EventCategory;
+  const lower = trimmed.toLowerCase();
+  if (/clash/.test(lower)) return 'Sound Clash';
+  if (/(stage show|concert|festival|live)/.test(lower)) return 'Stage Show';
+  if (/(day party|brunch|day fete|fete)/.test(lower)) return 'Day Party';
+  if (/(street dance|block party)/.test(lower)) return 'Street Dance';
+  if (/(sound system|session|juggling)/.test(lower)) return 'Sound System Session';
+  return fallback;
+}
+
+function pickString(record: Record<string, unknown>, keys: string[], fallback: string): string {
+  for (const key of keys) {
+    const val = record[key];
+    if (typeof val === 'string' && val.trim().length > 0) {
+      return val.trim();
+    }
+  }
+  return fallback;
 }
 
 /**
- * Local Gemini AI Auto-Fill demo parser that extracts structured Dancehall event fields
- * from raw flyer text or Instagram captions.
+ * Local offline parser that extracts structured Dancehall event fields
+ * from raw flyer text or Instagram captions when the server is unreachable.
  */
-export function parseFlyerCaption(rawText: string): ParsedFlyerFields {
+export function parseFlyerCaptionLocal(rawText: string): ParsedFlyerFields {
   const text = rawText.trim();
   const lower = text.toLowerCase();
 
@@ -115,5 +173,102 @@ export function parseFlyerCaption(rawText: string): ParsedFlyerFields {
     sound,
     organizer,
     description: text,
+    source: 'local',
   };
+}
+
+function extractPayloadRecord(json: unknown): Record<string, unknown> | null {
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return null;
+  const root = json as Record<string, unknown>;
+  for (const wrapperKey of ['data', 'event', 'fields', 'result']) {
+    const nested = root[wrapperKey];
+    if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
+      return nested as Record<string, unknown>;
+    }
+  }
+  return root;
+}
+
+/**
+ * Extracts structured Dancehall event fields from a flyer caption.
+ * Sends a POST request to DancehallEvents.com's server-side Gemini endpoint first,
+ * and falls back gracefully to the local parser if offline or unavailable.
+ */
+export async function parseFlyerCaption(rawText: string): Promise<ParsedFlyerFields> {
+  const localFallback = parseFlyerCaptionLocal(rawText);
+  const text = rawText.trim();
+  if (!text) return localFallback;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), AUTOFILL_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(AUTOFILL_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        caption: text,
+        text,
+      }),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      return localFallback;
+    }
+
+    const json: unknown = await response.json();
+    const record = extractPayloadRecord(json);
+    if (!record) {
+      return localFallback;
+    }
+
+    const hasRecognizedField = [
+      'title',
+      'event_title',
+      'flyerHeadline',
+      'flyer_headline',
+      'location',
+      'venueName',
+      'venue_name',
+      'venue',
+      'sound',
+      'organizer',
+      'price',
+    ].some((k) => typeof record[k] === 'string' && (record[k] as string).trim().length > 0);
+
+    if (!hasRecognizedField) {
+      return localFallback;
+    }
+
+    const title = pickString(record, ['title', 'event_title', 'name'], localFallback.title);
+    const flyerHeadline = pickString(
+      record,
+      ['flyerHeadline', 'flyer_headline', 'headline'],
+      localFallback.flyerHeadline
+    ).toUpperCase();
+
+    return {
+      title,
+      flyerHeadline,
+      country: normalizeCountry(record.country ?? record.country_code, localFallback.country),
+      location: pickString(record, ['location', 'city', 'region'], localFallback.location),
+      venueName: pickString(record, ['venueName', 'venue_name', 'venue'], localFallback.venueName),
+      dateLabel: pickString(record, ['dateLabel', 'date_label', 'date_time', 'date'], localFallback.dateLabel),
+      when: normalizeWhen(record.when ?? record.timing, localFallback.when),
+      category: normalizeCategory(record.category ?? record.event_category, localFallback.category),
+      price: pickString(record, ['price', 'admission', 'ticket_price'], localFallback.price),
+      sound: pickString(record, ['sound', 'sound_system', 'music_by', 'selectors'], localFallback.sound),
+      organizer: pickString(record, ['organizer', 'promoter', 'presented_by'], localFallback.organizer),
+      description: pickString(record, ['description', 'summary'], localFallback.description),
+      source: 'server',
+    };
+  } catch {
+    return localFallback;
+  } finally {
+    clearTimeout(timer);
+  }
 }

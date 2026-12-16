@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
+  ImageBackground,
   Modal,
   Pressable,
   ScrollView,
@@ -10,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -56,10 +59,12 @@ export default function PromoteScreen() {
   // AI Auto-Fill state
   const [flyerCaption, setFlyerCaption] = useState('');
   const [autoFillNotice, setAutoFillNotice] = useState('');
+  const [isAutoFilling, setIsAutoFilling] = useState(false);
 
   // Form fields
   const [title, setTitle] = useState('');
   const [flyerHeadline, setFlyerHeadline] = useState('');
+  const [flyerImage, setFlyerImage] = useState<string | null>(null);
   const [country, setCountry] = useState<EventCountry>('US');
   const [location, setLocation] = useState('');
   const [venueName, setVenueName] = useState('');
@@ -78,7 +83,36 @@ export default function PromoteScreen() {
     'Credit / Debit Card'
   );
 
-  const handleAutoFill = (sourceText?: string) => {
+  const handlePickFlyerImage = async () => {
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert(
+          'Photo Library Access Needed',
+          'Please allow photo library access in your device settings to upload an event flyer.'
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [4, 5],
+        quality: 0.85,
+      });
+
+      if (!result.canceled && result.assets?.[0]?.uri) {
+        setFlyerImage(result.assets[0].uri);
+      }
+    } catch {
+      Alert.alert(
+        'Could Not Open Gallery',
+        'Something went wrong while opening your photo library. Please try again.'
+      );
+    }
+  };
+
+  const handleAutoFill = async (sourceText?: string) => {
     const raw = (sourceText ?? flyerCaption).trim();
     if (!raw) {
       Alert.alert(
@@ -88,20 +122,32 @@ export default function PromoteScreen() {
       return;
     }
 
-    const parsed = parseFlyerCaption(raw);
-    setTitle(parsed.title);
-    setFlyerHeadline(parsed.flyerHeadline);
-    setCountry(parsed.country);
-    setLocation(parsed.location);
-    setVenueName(parsed.venueName);
-    setDateLabel(parsed.dateLabel);
-    setWhen(parsed.when);
-    setCategory(parsed.category);
-    setPrice(parsed.price);
-    setSound(parsed.sound);
-    setOrganizer(parsed.organizer);
-    setDescription(parsed.description);
-    setAutoFillNotice('Auto-filled event details from your flyer text. Review and publish below!');
+    if (isAutoFilling) return;
+    setIsAutoFilling(true);
+    setAutoFillNotice('');
+
+    try {
+      const parsed = await parseFlyerCaption(raw);
+      setTitle(parsed.title);
+      setFlyerHeadline(parsed.flyerHeadline);
+      setCountry(parsed.country);
+      setLocation(parsed.location);
+      setVenueName(parsed.venueName);
+      setDateLabel(parsed.dateLabel);
+      setWhen(parsed.when);
+      setCategory(parsed.category);
+      setPrice(parsed.price);
+      setSound(parsed.sound);
+      setOrganizer(parsed.organizer);
+      setDescription(parsed.description);
+      setAutoFillNotice(
+        parsed.source === 'server'
+          ? 'Auto-filled via DancehallEvents Gemini AI. Review and publish below!'
+          : 'Auto-filled from your flyer caption (offline fallback). Review and publish below!'
+      );
+    } finally {
+      setIsAutoFilling(false);
+    }
   };
 
   const handlePublish = () => {
@@ -113,6 +159,7 @@ export default function PromoteScreen() {
     const created = addEvent({
       title: title.trim(),
       flyerHeadline: (flyerHeadline.trim() || title.trim()).toUpperCase().slice(0, 28),
+      flyerImage: flyerImage ?? undefined,
       country,
       location: location.trim(),
       venueName: venueName.trim() || 'Featured Dancehall Venue',
@@ -136,6 +183,7 @@ export default function PromoteScreen() {
     setAutoFillNotice('');
     setTitle('');
     setFlyerHeadline('');
+    setFlyerImage(null);
     setLocation('');
     setVenueName('');
     setDateLabel('');
@@ -255,10 +303,21 @@ export default function PromoteScreen() {
 
               <Pressable
                 onPress={() => handleAutoFill()}
-                style={({ pressed }) => [styles.aiBtn, pressed && { opacity: 0.9 }]}
+                disabled={isAutoFilling}
+                style={({ pressed }) => [
+                  styles.aiBtn,
+                  isAutoFilling && { opacity: 0.75 },
+                  pressed && { opacity: 0.9 },
+                ]}
               >
-                <Ionicons name="sparkles" size={16} color="#ffffff" />
-                <Text style={styles.aiBtnText}>Auto-Fill Form from Caption</Text>
+                {isAutoFilling ? (
+                  <ActivityIndicator size="small" color="#ffffff" />
+                ) : (
+                  <Ionicons name="sparkles" size={16} color="#ffffff" />
+                )}
+                <Text style={styles.aiBtnText}>
+                  {isAutoFilling ? 'Extracting with Gemini...' : 'Auto-Fill Form from Caption'}
+                </Text>
               </Pressable>
 
               {autoFillNotice ? (
@@ -269,27 +328,83 @@ export default function PromoteScreen() {
               ) : null}
             </View>
 
-            {/* Live Flyer Preview */}
+            {/* Live Flyer Preview & Gallery Upload */}
             <View style={styles.previewWrap}>
-              <Text style={styles.blockLabel}>LIVE FLYER PREVIEW</Text>
-              <LinearGradient
-                colors={previewColors}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.previewFlyer}
-              >
-                <View style={styles.previewTop}>
-                  <View style={styles.previewCat}>
-                    <Text style={styles.previewCatText}>{category}</Text>
-                  </View>
-                  <View style={styles.previewFeatured}>
-                    <Text style={styles.previewFeaturedText}>FEATURED</Text>
-                  </View>
-                </View>
-                <Text style={styles.previewHeadline} numberOfLines={2}>
-                  {(flyerHeadline || title || 'YOUR FLYER HEADLINE').toUpperCase()}
+              <View style={styles.previewLabelRow}>
+                <Text style={styles.blockLabel}>LIVE FLYER PREVIEW</Text>
+                <Text style={styles.previewHint}>
+                  {flyerImage ? 'Custom gallery flyer' : 'Gradient theme fallback'}
                 </Text>
-              </LinearGradient>
+              </View>
+
+              {flyerImage ? (
+                <ImageBackground
+                  source={{ uri: flyerImage }}
+                  resizeMode="cover"
+                  style={styles.previewFlyerImageWrap}
+                  imageStyle={styles.previewFlyerImage}
+                >
+                  <LinearGradient
+                    colors={['rgba(15, 23, 42, 0.35)', 'rgba(15, 23, 42, 0.12)', 'rgba(15, 23, 42, 0.78)']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 0, y: 1 }}
+                    style={styles.previewFlyer}
+                  >
+                    <View style={styles.previewTop}>
+                      <View style={styles.previewCat}>
+                        <Text style={styles.previewCatText}>{category}</Text>
+                      </View>
+                      <View style={styles.previewFeatured}>
+                        <Text style={styles.previewFeaturedText}>FEATURED</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.previewHeadline} numberOfLines={2}>
+                      {(flyerHeadline || title || 'YOUR FLYER HEADLINE').toUpperCase()}
+                    </Text>
+                  </LinearGradient>
+                </ImageBackground>
+              ) : (
+                <LinearGradient
+                  colors={previewColors}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.previewFlyer}
+                >
+                  <View style={styles.previewTop}>
+                    <View style={styles.previewCat}>
+                      <Text style={styles.previewCatText}>{category}</Text>
+                    </View>
+                    <View style={styles.previewFeatured}>
+                      <Text style={styles.previewFeaturedText}>FEATURED</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.previewHeadline} numberOfLines={2}>
+                    {(flyerHeadline || title || 'YOUR FLYER HEADLINE').toUpperCase()}
+                  </Text>
+                </LinearGradient>
+              )}
+
+              <View style={styles.uploadRow}>
+                <Pressable
+                  onPress={handlePickFlyerImage}
+                  style={({ pressed }) => [styles.uploadBtn, pressed && { opacity: 0.9 }]}
+                >
+                  <Ionicons name="images-outline" size={16} color="#ffffff" />
+                  <Text style={styles.uploadBtnText}>
+                    {flyerImage ? 'Change Flyer Photo' : 'Upload Flyer from Gallery'}
+                  </Text>
+                </Pressable>
+
+                {flyerImage ? (
+                  <Pressable
+                    onPress={() => setFlyerImage(null)}
+                    style={({ pressed }) => [styles.removeFlyerBtn, pressed && { opacity: 0.85 }]}
+                  >
+                    <Ionicons name="trash-outline" size={15} color={THEME.red} />
+                    <Text style={styles.removeFlyerText}>Remove</Text>
+                  </Pressable>
+                ) : null}
+              </View>
 
               <View style={styles.themeRow}>
                 {FLYER_THEMES.map((t) => (
@@ -720,17 +835,72 @@ const styles = StyleSheet.create({
   previewWrap: {
     gap: 8,
   },
+  previewLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  previewHint: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: THEME.subtle,
+  },
   blockLabel: {
     fontSize: 11,
     fontWeight: '900',
     color: THEME.muted,
     letterSpacing: 0.5,
   },
+  previewFlyerImageWrap: {
+    borderRadius: 14,
+    overflow: 'hidden',
+    backgroundColor: THEME.ink,
+  },
+  previewFlyerImage: {
+    borderRadius: 14,
+  },
   previewFlyer: {
-    height: 130,
+    height: 168,
     borderRadius: 14,
     padding: 14,
     justifyContent: 'space-between',
+  },
+  uploadRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  uploadBtn: {
+    flex: 1,
+    backgroundColor: THEME.ink,
+    borderRadius: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  uploadBtnText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  removeFlyerBtn: {
+    backgroundColor: THEME.redSoft,
+    borderWidth: 1,
+    borderColor: '#fecaca',
+    borderRadius: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 13,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  removeFlyerText: {
+    color: THEME.red,
+    fontSize: 12.5,
+    fontWeight: '800',
   },
   previewTop: {
     flexDirection: 'row',

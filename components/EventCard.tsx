@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ImageBackground, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,7 +14,14 @@ interface EventCardProps {
 }
 
 export function EventCard({ event, saved, onPress, onToggleSave }: EventCardProps) {
+  const [imageError, setImageError] = useState(false);
   const colors = FLYER_GRADIENTS[event.styleClass] ?? FLYER_GRADIENTS.default;
+
+  useEffect(() => {
+    setImageError(false);
+  }, [event.flyerImage]);
+
+  const showFlyerImage = Boolean(event.flyerImage) && !imageError;
 
   const flyerOverlay = (
     <>
@@ -63,11 +70,12 @@ export function EventCard({ event, saved, onPress, onToggleSave }: EventCardProp
       accessibilityRole="button"
       accessibilityLabel={`View details for ${event.title}`}
     >
-      {event.flyerImage ? (
+      {showFlyerImage ? (
         <ImageBackground
           source={{ uri: event.flyerImage }}
           resizeMode="cover"
           style={styles.flyerImageWrap}
+          onError={() => setImageError(true)}
         >
           <LinearGradient
             colors={['rgba(15, 23, 42, 0.35)', 'rgba(15, 23, 42, 0.12)', 'rgba(15, 23, 42, 0.78)']}

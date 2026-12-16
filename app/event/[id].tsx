@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Alert,
   ImageBackground,
@@ -24,8 +24,13 @@ export default function EventDetailScreen() {
   const { getEventById, isSaved, toggleSave } = useEvents();
 
   const [rsvped, setRsvped] = useState(false);
+  const [imageError, setImageError] = useState(false);
 
   const event = id ? getEventById(id) : undefined;
+
+  useEffect(() => {
+    setImageError(false);
+  }, [event?.flyerImage]);
 
   if (!event) {
     return (
@@ -42,6 +47,7 @@ export default function EventDetailScreen() {
 
   const saved = isSaved(event.id);
   const colors = FLYER_GRADIENTS[event.styleClass] ?? FLYER_GRADIENTS.default;
+  const showFlyerImage = Boolean(event.flyerImage) && !imageError;
 
   const handleShare = async () => {
     try {
@@ -120,11 +126,12 @@ export default function EventDetailScreen() {
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Flyer Hero */}
-        {event.flyerImage ? (
+        {showFlyerImage ? (
           <ImageBackground
             source={{ uri: event.flyerImage }}
             resizeMode="cover"
             style={styles.heroFlyerBg}
+            onError={() => setImageError(true)}
           >
             <LinearGradient
               colors={['rgba(15, 23, 42, 0.45)', 'rgba(15, 23, 42, 0.18)', 'rgba(15, 23, 42, 0.85)']}
