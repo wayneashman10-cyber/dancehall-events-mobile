@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,7 +7,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { BrandHeader } from '@/components/BrandHeader';
 import { CARD_SHADOW, FLYER_GRADIENTS, THEME } from '@/constants/theme';
 import { useEvents } from '@/context/EventsContext';
-import { ORGANIZERS, SOUND_SYSTEMS } from '@/data/seedData';
 import { CountryCode } from '@/types/events';
 
 const COUNTRY_FILTERS: { label: string; value: CountryCode }[] = [
@@ -20,7 +19,14 @@ const COUNTRY_FILTERS: { label: string; value: CountryCode }[] = [
 
 export default function SoundsScreen() {
   const router = useRouter();
-  const { events, setRegionSearch } = useEvents();
+  const {
+    events,
+    soundSystems,
+    organizers,
+    setRegionSearch,
+    isRefreshing,
+    refreshData,
+  } = useEvents();
 
   const [tab, setTab] = useState<'sounds' | 'organizers'>('sounds');
   const [country, setCountry] = useState<CountryCode>('ALL');
@@ -28,7 +34,7 @@ export default function SoundsScreen() {
 
   const filteredSounds = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return SOUND_SYSTEMS.filter((s) => {
+    return soundSystems.filter((s) => {
       if (country !== 'ALL' && s.country !== country) return false;
       if (
         q &&
@@ -40,11 +46,11 @@ export default function SoundsScreen() {
       }
       return true;
     });
-  }, [country, query]);
+  }, [soundSystems, country, query]);
 
   const filteredOrganizers = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return ORGANIZERS.filter((o) => {
+    return organizers.filter((o) => {
       if (country !== 'ALL' && o.country !== country) return false;
       if (
         q &&
@@ -56,7 +62,7 @@ export default function SoundsScreen() {
       }
       return true;
     });
-  }, [country, query]);
+  }, [organizers, country, query]);
 
   const openEventsForTerm = (term: string) => {
     const primaryToken = term.split('/')[0].trim();
@@ -72,6 +78,14 @@ export default function SoundsScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={refreshData}
+            tintColor={THEME.red}
+            colors={[THEME.red, THEME.green]}
+          />
+        }
       >
         <View style={styles.headerBlock}>
           <Text style={styles.pageTitle}>Sound Systems & Organizers</Text>
@@ -91,7 +105,7 @@ export default function SoundsScreen() {
                 color={tab === 'sounds' ? '#ffffff' : THEME.muted}
               />
               <Text style={[styles.segmentText, tab === 'sounds' && styles.segmentTextActive]}>
-                Sound Systems ({SOUND_SYSTEMS.length})
+                Sound Systems ({soundSystems.length})
               </Text>
             </Pressable>
 
@@ -105,7 +119,7 @@ export default function SoundsScreen() {
                 color={tab === 'organizers' ? '#ffffff' : THEME.muted}
               />
               <Text style={[styles.segmentText, tab === 'organizers' && styles.segmentTextActive]}>
-                Organizers ({ORGANIZERS.length})
+                Organizers ({organizers.length})
               </Text>
             </Pressable>
           </View>

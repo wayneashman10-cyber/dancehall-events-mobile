@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Alert,
+  ImageBackground,
   Pressable,
   ScrollView,
   Share,
@@ -44,8 +45,9 @@ export default function EventDetailScreen() {
 
   const handleShare = async () => {
     try {
+      const linkSuffix = event.url ? ` ${event.url}` : '';
       await Share.share({
-        message: `${event.title} — ${event.dateLabel} at ${event.venueName}, ${event.location}. Music by ${event.sound}. Found on DancehallEvents.com!`,
+        message: `${event.title} — ${event.dateLabel} at ${event.venueName}, ${event.location}. Music by ${event.sound}. Found on DancehallEvents.com!${linkSuffix}`,
       });
     } catch {
       // Ignore share cancellation
@@ -65,61 +67,84 @@ export default function EventDetailScreen() {
     });
   };
 
+  const heroContent = (
+    <>
+      <View style={styles.heroNav}>
+        <Pressable
+          onPress={() => router.back()}
+          style={styles.circleBtn}
+          accessibilityLabel="Go back"
+        >
+          <Ionicons name="arrow-back" size={20} color="#ffffff" />
+        </Pressable>
+
+        <View style={styles.heroNavRight}>
+          <Pressable
+            onPress={handleShare}
+            style={styles.circleBtn}
+            accessibilityLabel="Share event"
+          >
+            <Ionicons name="share-outline" size={20} color="#ffffff" />
+          </Pressable>
+          <Pressable
+            onPress={() => toggleSave(event.id)}
+            style={styles.circleBtn}
+            accessibilityLabel={saved ? 'Unsave event' : 'Save event'}
+          >
+            <Ionicons
+              name={saved ? 'heart' : 'heart-outline'}
+              size={20}
+              color={saved ? '#ef4444' : '#ffffff'}
+            />
+          </Pressable>
+        </View>
+      </View>
+
+      <View style={styles.heroBottom}>
+        <View style={styles.badgeRow}>
+          <View style={styles.catBadge}>
+            <Text style={styles.catText}>{event.category}</Text>
+          </View>
+          {event.featured ? (
+            <View style={styles.featBadge}>
+              <Text style={styles.featText}>FEATURED</Text>
+            </View>
+          ) : null}
+        </View>
+        <Text style={styles.flyerHeadline}>{event.flyerHeadline}</Text>
+      </View>
+    </>
+  );
+
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Flyer Hero */}
-        <LinearGradient
-          colors={colors}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={[styles.heroFlyer, { paddingTop: Math.max(insets.top, 14) + 8 }]}
-        >
-          <View style={styles.heroNav}>
-            <Pressable
-              onPress={() => router.back()}
-              style={styles.circleBtn}
-              accessibilityLabel="Go back"
+        {event.flyerImage ? (
+          <ImageBackground
+            source={{ uri: event.flyerImage }}
+            resizeMode="cover"
+            style={styles.heroFlyerBg}
+          >
+            <LinearGradient
+              colors={['rgba(15, 23, 42, 0.45)', 'rgba(15, 23, 42, 0.18)', 'rgba(15, 23, 42, 0.85)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 0, y: 1 }}
+              style={[styles.heroFlyer, { paddingTop: Math.max(insets.top, 14) + 8 }]}
             >
-              <Ionicons name="arrow-back" size={20} color="#ffffff" />
-            </Pressable>
-
-            <View style={styles.heroNavRight}>
-              <Pressable
-                onPress={handleShare}
-                style={styles.circleBtn}
-                accessibilityLabel="Share event"
-              >
-                <Ionicons name="share-outline" size={20} color="#ffffff" />
-              </Pressable>
-              <Pressable
-                onPress={() => toggleSave(event.id)}
-                style={styles.circleBtn}
-                accessibilityLabel={saved ? 'Unsave event' : 'Save event'}
-              >
-                <Ionicons
-                  name={saved ? 'heart' : 'heart-outline'}
-                  size={20}
-                  color={saved ? '#ef4444' : '#ffffff'}
-                />
-              </Pressable>
-            </View>
-          </View>
-
-          <View style={styles.heroBottom}>
-            <View style={styles.badgeRow}>
-              <View style={styles.catBadge}>
-                <Text style={styles.catText}>{event.category}</Text>
-              </View>
-              {event.featured ? (
-                <View style={styles.featBadge}>
-                  <Text style={styles.featText}>FEATURED</Text>
-                </View>
-              ) : null}
-            </View>
-            <Text style={styles.flyerHeadline}>{event.flyerHeadline}</Text>
-          </View>
-        </LinearGradient>
+              {heroContent}
+            </LinearGradient>
+          </ImageBackground>
+        ) : (
+          <LinearGradient
+            colors={colors}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.heroFlyer, { paddingTop: Math.max(insets.top, 14) + 8 }]}
+          >
+            {heroContent}
+          </LinearGradient>
+        )}
 
         {/* Main Content */}
         <View style={styles.body}>
@@ -243,6 +268,10 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingBottom: 110,
+  },
+  heroFlyerBg: {
+    width: '100%',
+    backgroundColor: THEME.ink,
   },
   heroFlyer: {
     minHeight: 270,

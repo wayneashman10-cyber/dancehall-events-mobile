@@ -17,8 +17,10 @@ export interface DancehallEvent {
   id: string;
   title: string;
   flyerHeadline: string;
+  flyerImage?: string;
   country: EventCountry;
   location: string;
+  locationTaxonomies?: string[];
   venueName: string;
   venueId?: string;
   dateLabel: string;
@@ -32,6 +34,8 @@ export interface DancehallEvent {
   styleClass: FlyerStyle;
   ageLimit?: string;
   dressCode?: string;
+  url?: string;
+  publishedAt?: string;
 }
 
 export interface SoundSystem {
@@ -44,6 +48,8 @@ export interface SoundSystem {
   bio: string;
   verified: boolean;
   accentStyle: FlyerStyle;
+  imageUrl?: string;
+  url?: string;
 }
 
 export interface Organizer {
@@ -54,6 +60,8 @@ export interface Organizer {
   focus: string;
   bio: string;
   verified: boolean;
+  imageUrl?: string;
+  url?: string;
 }
 
 export interface Venue {
@@ -65,6 +73,8 @@ export interface Venue {
   capacity: string;
   vibeTags: string[];
   description: string;
+  imageUrl?: string;
+  url?: string;
 }
 
 export interface PromoterPlan {

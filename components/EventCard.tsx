@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ImageBackground, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -16,6 +16,46 @@ interface EventCardProps {
 export function EventCard({ event, saved, onPress, onToggleSave }: EventCardProps) {
   const colors = FLYER_GRADIENTS[event.styleClass] ?? FLYER_GRADIENTS.default;
 
+  const flyerOverlay = (
+    <>
+      <View style={styles.topRow}>
+        <View style={styles.catBadge}>
+          <Text style={styles.catBadgeText}>{event.category}</Text>
+        </View>
+
+        <View style={styles.topRight}>
+          {event.featured ? (
+            <View style={styles.featuredBadge}>
+              <Text style={styles.featuredText}>FEATURED</Text>
+            </View>
+          ) : null}
+          <Pressable
+            onPress={(e) => {
+              e.stopPropagation();
+              onToggleSave();
+            }}
+            hitSlop={8}
+            style={styles.heartBtn}
+            accessibilityRole="button"
+            accessibilityLabel={saved ? 'Remove from saved events' : 'Save event'}
+          >
+            <Ionicons
+              name={saved ? 'heart' : 'heart-outline'}
+              size={18}
+              color={saved ? '#ef4444' : '#ffffff'}
+            />
+          </Pressable>
+        </View>
+      </View>
+
+      <View style={styles.flyerFooter}>
+        <Text style={styles.flyerHeadline} numberOfLines={2}>
+          {event.flyerHeadline}
+        </Text>
+      </View>
+    </>
+  );
+
   return (
     <Pressable
       onPress={onPress}
@@ -23,48 +63,31 @@ export function EventCard({ event, saved, onPress, onToggleSave }: EventCardProp
       accessibilityRole="button"
       accessibilityLabel={`View details for ${event.title}`}
     >
-      <LinearGradient
-        colors={colors}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.flyer}
-      >
-        <View style={styles.topRow}>
-          <View style={styles.catBadge}>
-            <Text style={styles.catBadgeText}>{event.category}</Text>
-          </View>
-
-          <View style={styles.topRight}>
-            {event.featured ? (
-              <View style={styles.featuredBadge}>
-                <Text style={styles.featuredText}>FEATURED</Text>
-              </View>
-            ) : null}
-            <Pressable
-              onPress={(e) => {
-                e.stopPropagation();
-                onToggleSave();
-              }}
-              hitSlop={8}
-              style={styles.heartBtn}
-              accessibilityRole="button"
-              accessibilityLabel={saved ? 'Remove from saved events' : 'Save event'}
-            >
-              <Ionicons
-                name={saved ? 'heart' : 'heart-outline'}
-                size={18}
-                color={saved ? '#ef4444' : '#ffffff'}
-              />
-            </Pressable>
-          </View>
-        </View>
-
-        <View style={styles.flyerFooter}>
-          <Text style={styles.flyerHeadline} numberOfLines={2}>
-            {event.flyerHeadline}
-          </Text>
-        </View>
-      </LinearGradient>
+      {event.flyerImage ? (
+        <ImageBackground
+          source={{ uri: event.flyerImage }}
+          resizeMode="cover"
+          style={styles.flyerImageWrap}
+        >
+          <LinearGradient
+            colors={['rgba(15, 23, 42, 0.35)', 'rgba(15, 23, 42, 0.12)', 'rgba(15, 23, 42, 0.78)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0, y: 1 }}
+            style={styles.flyer}
+          >
+            {flyerOverlay}
+          </LinearGradient>
+        </ImageBackground>
+      ) : (
+        <LinearGradient
+          colors={colors}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.flyer}
+        >
+          {flyerOverlay}
+        </LinearGradient>
+      )}
 
       <View style={styles.body}>
         <Text style={styles.title} numberOfLines={2}>
@@ -123,6 +146,10 @@ const styles = StyleSheet.create({
   cardPressed: {
     opacity: 0.96,
     transform: [{ scale: 0.992 }],
+  },
+  flyerImageWrap: {
+    width: '100%',
+    backgroundColor: THEME.ink,
   },
   flyer: {
     height: 168,

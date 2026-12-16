@@ -1,12 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { BrandHeader } from '@/components/BrandHeader';
 import { CARD_SHADOW, THEME } from '@/constants/theme';
 import { useEvents } from '@/context/EventsContext';
-import { VENUES } from '@/data/seedData';
 import { CountryCode } from '@/types/events';
 
 const COUNTRY_FILTERS: { label: string; value: CountryCode }[] = [
@@ -19,14 +18,14 @@ const COUNTRY_FILTERS: { label: string; value: CountryCode }[] = [
 
 export default function VenuesScreen() {
   const router = useRouter();
-  const { events } = useEvents();
+  const { events, venues, isRefreshing, refreshData } = useEvents();
 
   const [country, setCountry] = useState<CountryCode>('ALL');
   const [query, setQuery] = useState('');
 
   const filteredVenues = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return VENUES.filter((v) => {
+    return venues.filter((v) => {
       if (country !== 'ALL' && v.country !== country) return false;
       if (
         q &&
@@ -38,7 +37,7 @@ export default function VenuesScreen() {
       }
       return true;
     });
-  }, [country, query]);
+  }, [venues, country, query]);
 
   return (
     <View style={styles.screen}>
@@ -48,6 +47,14 @@ export default function VenuesScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={refreshData}
+            tintColor={THEME.red}
+            colors={[THEME.red, THEME.green]}
+          />
+        }
       >
         <View style={styles.headerBlock}>
           <Text style={styles.pageTitle}>Dancehall Venues</Text>

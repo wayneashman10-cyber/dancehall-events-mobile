@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -40,7 +41,17 @@ const QUICK_CHIPS: { id: QuickChipId; label: string }[] = [
 export default function EventsScreen() {
   const router = useRouter();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const { events, savedIds, isSaved, toggleSave, regionSearch, setRegionSearch } = useEvents();
+  const {
+    events,
+    savedIds,
+    isSaved,
+    toggleSave,
+    regionSearch,
+    setRegionSearch,
+    isRefreshing,
+    refreshData,
+    syncError,
+  } = useEvents();
 
   const [country, setCountry] = useState<CountryCode>('ALL');
   const [when, setWhen] = useState<WhenFilter>('ALL');
@@ -66,7 +77,8 @@ export default function EventsScreen() {
         !ev.location.toLowerCase().includes(q) &&
         !ev.title.toLowerCase().includes(q) &&
         !ev.sound.toLowerCase().includes(q) &&
-        !ev.venueName.toLowerCase().includes(q)
+        !ev.venueName.toLowerCase().includes(q) &&
+        !(ev.locationTaxonomies?.some((loc) => loc.toLowerCase().includes(q)) ?? false)
       ) {
         return false;
       }
@@ -121,7 +133,24 @@ export default function EventsScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={refreshData}
+            tintColor={THEME.red}
+            colors={[THEME.red, THEME.green]}
+          />
+        }
       >
+        {syncError ? (
+          <View style={styles.offlineBanner}>
+            <Ionicons name="cloud-offline-outline" size={15} color={THEME.inkSecondary} />
+            <Text style={styles.offlineBannerText}>
+              Showing cached listings — pull down to retry live sync.
+            </Text>
+          </View>
+        ) : null}
+
         {/* Hero */}
         <View style={styles.hero}>
           <View style={styles.eyebrow}>
@@ -348,6 +377,26 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingBottom: 32,
+  },
+  offlineBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginHorizontal: 16,
+    marginTop: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: THEME.goldSoft,
+    borderWidth: 1,
+    borderColor: '#fde68a',
+  },
+  offlineBannerText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: THEME.inkSecondary,
+    flexShrink: 1,
   },
   hero: {
     paddingHorizontal: 16,
