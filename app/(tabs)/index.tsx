@@ -19,31 +19,11 @@ import { useEvents } from '@/context/EventsContext';
 import { COUNTRY_OPTIONS, LOCATION_PILLS, WHEN_OPTIONS } from '@/data/seedData';
 import { CountryCode, WhenFilter } from '@/types/events';
 
-type QuickChipId =
-  | 'ALL'
-  | 'today'
-  | 'tomorrow'
-  | 'weekend'
-  | 'Sound Clash'
-  | 'Stage Show'
-  | 'SAVED';
-
-const QUICK_CHIPS: { id: QuickChipId; label: string }[] = [
-  { id: 'ALL', label: 'All Upcoming' },
-  { id: 'today', label: 'Tonight' },
-  { id: 'tomorrow', label: 'Tomorrow' },
-  { id: 'weekend', label: 'This Weekend' },
-  { id: 'Sound Clash', label: 'Sound Clashes' },
-  { id: 'Stage Show', label: 'Stage Shows' },
-  { id: 'SAVED', label: 'Saved' },
-];
-
 export default function EventsScreen() {
   const router = useRouter();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const {
     events,
-    savedIds,
     isSaved,
     toggleSave,
     regionSearch,
@@ -55,9 +35,6 @@ export default function EventsScreen() {
 
   const [country, setCountry] = useState<CountryCode>('ALL');
   const [when, setWhen] = useState<WhenFilter>('ALL');
-  const [activeCat, setActiveCat] = useState<string>('');
-  const [onlySaved, setOnlySaved] = useState<boolean>(false);
-  const [activeChip, setActiveChip] = useState<QuickChipId>('ALL');
 
   const [countryModalOpen, setCountryModalOpen] = useState(false);
   const [whenModalOpen, setWhenModalOpen] = useState(false);
@@ -70,7 +47,6 @@ export default function EventsScreen() {
   const filteredEvents = useMemo(() => {
     const q = regionSearch.trim().toLowerCase();
     return events.filter((ev) => {
-      if (onlySaved && !savedIds.includes(ev.id)) return false;
       if (country !== 'ALL' && ev.country !== country) return false;
       if (
         q &&
@@ -83,46 +59,24 @@ export default function EventsScreen() {
         return false;
       }
       if (when !== 'ALL' && ev.when !== when) return false;
-      if (activeCat && ev.category !== activeCat) return false;
       return true;
     });
-  }, [events, savedIds, onlySaved, country, regionSearch, when, activeCat]);
-
-  const handleChipPress = (chipId: QuickChipId) => {
-    setActiveChip(chipId);
-    if (chipId === 'SAVED') {
-      setOnlySaved(true);
-      setActiveCat('');
-      setWhen('ALL');
-    } else if (chipId === 'ALL' || chipId === 'today' || chipId === 'tomorrow' || chipId === 'weekend') {
-      setOnlySaved(false);
-      setActiveCat('');
-      setWhen(chipId);
-    } else {
-      setOnlySaved(false);
-      setWhen('ALL');
-      setActiveCat(chipId);
-    }
-  };
+  }, [events, country, regionSearch, when]);
 
   const handleResetFilters = () => {
     setCountry('ALL');
     setRegionSearch('');
     setWhen('ALL');
-    setActiveCat('');
-    setOnlySaved(false);
-    setActiveChip('ALL');
   };
 
   const handleLocationPill = (query: string) => {
     setCountry('ALL');
-    setOnlySaved(false);
     setRegionSearch(query);
     scrollRef.current?.scrollTo({ y: 260, animated: true });
   };
 
   const hasActiveFilters =
-    country !== 'ALL' || regionSearch.trim().length > 0 || when !== 'ALL' || activeCat !== '' || onlySaved;
+    country !== 'ALL' || regionSearch.trim().length > 0 || when !== 'ALL';
 
   return (
     <View style={styles.screen}>
@@ -227,38 +181,12 @@ export default function EventsScreen() {
               ) : null}
             </View>
           </View>
-
-          {/* Horizontal Quick Timing & Category Chips */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipStrip}
-          >
-            {QUICK_CHIPS.map((chip) => {
-              const active = activeChip === chip.id;
-              const badgeCount = chip.id === 'SAVED' && savedIds.length > 0 ? ` (${savedIds.length})` : '';
-              return (
-                <Pressable
-                  key={chip.id}
-                  onPress={() => handleChipPress(chip.id)}
-                  style={[styles.chip, active && styles.chipActive]}
-                >
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                    {chip.label}
-                    {badgeCount}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
         </View>
 
         {/* Events Section */}
         <View style={styles.section}>
           <View style={styles.sectionHead}>
-            <Text style={styles.sectionTitle}>
-              {onlySaved ? 'SAVED EVENTS' : 'FEATURED EVENTS'}
-            </Text>
+            <Text style={styles.sectionTitle}>FEATURED EVENTS</Text>
             <Text style={styles.sectionCount}>
               Showing {filteredEvents.length} Event{filteredEvents.length === 1 ? '' : 's'}
             </Text>
@@ -269,9 +197,7 @@ export default function EventsScreen() {
               <Ionicons name="musical-notes-outline" size={32} color={THEME.subtle} />
               <Text style={styles.emptyTitle}>No events match that filter yet</Text>
               <Text style={styles.emptySubtitle}>
-                {onlySaved
-                  ? 'Tap the heart on any event flyer to save dances you want to attend.'
-                  : 'Try clearing the city/parish search or switching back to All Upcoming Dates.'}
+                Try clearing the city/parish search or switching back to All Upcoming Dates.
               </Text>
               <Pressable onPress={handleResetFilters} style={styles.emptyBtn}>
                 <Text style={styles.emptyBtnText}>Show All Events</Text>
@@ -358,12 +284,7 @@ export default function EventsScreen() {
         title="When Are You Going?"
         options={WHEN_OPTIONS}
         selectedValue={when}
-        onSelect={(val) => {
-          setWhen(val);
-          setOnlySaved(false);
-          setActiveCat('');
-          setActiveChip(val);
-        }}
+        onSelect={setWhen}
         onClose={() => setWhenModalOpen(false)}
       />
     </View>
@@ -520,32 +441,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: THEME.ink,
-  },
-  chipStrip: {
-    paddingTop: 14,
-    paddingBottom: 4,
-    gap: 8,
-    alignSelf: 'flex-start',
-  },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: THEME.radiusPill,
-    borderWidth: 1,
-    borderColor: THEME.border,
-    backgroundColor: THEME.surface,
-  },
-  chipActive: {
-    backgroundColor: THEME.ink,
-    borderColor: THEME.ink,
-  },
-  chipText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: THEME.ink,
-  },
-  chipTextActive: {
-    color: '#ffffff',
   },
   section: {
     paddingHorizontal: 16,
