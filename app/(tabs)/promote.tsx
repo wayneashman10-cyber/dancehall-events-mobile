@@ -27,7 +27,7 @@ import {
   FlyerStyle,
   PromoterPlan,
 } from '@/types/events';
-import { parseFlyerCaption } from '@/utils/flyerAutoFill';
+import { inferWhenFromDateLabel, parseFlyerCaption } from '@/utils/flyerAutoFill';
 
 const COUNTRIES: EventCountry[] = ['US', 'JM', 'UK', 'CA'];
 const CATEGORIES: EventCategory[] = [
@@ -69,11 +69,15 @@ export default function PromoteScreen() {
   const [location, setLocation] = useState('');
   const [venueName, setVenueName] = useState('');
   const [dateLabel, setDateLabel] = useState('');
+  const [doorsTime, setDoorsTime] = useState('');
   const [when, setWhen] = useState<EventWhen>('weekend');
   const [category, setCategory] = useState<EventCategory>('Sound Clash');
   const [price, setPrice] = useState('');
+  const [ticketDetails, setTicketDetails] = useState('');
   const [sound, setSound] = useState('');
   const [organizer, setOrganizer] = useState('');
+  const [ageLimit, setAgeLimit] = useState('');
+  const [dressCode, setDressCode] = useState('');
   const [description, setDescription] = useState('');
   const [styleClass, setStyleClass] = useState<FlyerStyle>('default');
 
@@ -82,6 +86,29 @@ export default function PromoteScreen() {
   const [paymentMethod, setPaymentMethod] = useState<(typeof PAYMENT_METHODS)[number]>(
     'Credit / Debit Card'
   );
+
+  const handleWhenSelect = (nextWhen: EventWhen) => {
+    setWhen(nextWhen);
+    const nextPrefix =
+      nextWhen === 'today' ? 'Tonight' : nextWhen === 'tomorrow' ? 'Tomorrow' : 'This Weekend';
+    const trimmedDate = dateLabel.trim();
+    const trimmedDoors = doorsTime.trim();
+    if (!trimmedDate) {
+      setDateLabel(trimmedDoors ? `${nextPrefix} • ${trimmedDoors}` : '');
+    } else if (/^(Tonight|Tomorrow|This Saturday|This Sunday|This Weekend)\b/i.test(trimmedDate)) {
+      setDateLabel(
+        trimmedDate.replace(/^(Tonight|Tomorrow|This Saturday|This Sunday|This Weekend)\b/i, nextPrefix)
+      );
+    }
+  };
+
+  const handleDateLabelChange = (value: string) => {
+    setDateLabel(value);
+    const inferred = inferWhenFromDateLabel(value);
+    if (inferred) {
+      setWhen(inferred);
+    }
+  };
 
   const handlePickFlyerImage = async () => {
     try {
@@ -133,12 +160,16 @@ export default function PromoteScreen() {
       setCountry(parsed.country);
       setLocation(parsed.location);
       setVenueName(parsed.venueName);
-      setDateLabel(parsed.dateLabel);
       setWhen(parsed.when);
+      setDateLabel(parsed.dateLabel);
+      setDoorsTime(parsed.doorsTime);
       setCategory(parsed.category);
       setPrice(parsed.price);
+      setTicketDetails(parsed.ticketDetails);
       setSound(parsed.sound);
       setOrganizer(parsed.organizer);
+      setAgeLimit(parsed.ageLimit);
+      setDressCode(parsed.dressCode);
       setDescription(parsed.description);
       setAutoFillNotice(
         parsed.source === 'server'
@@ -156,6 +187,14 @@ export default function PromoteScreen() {
       return;
     }
 
+    const trimmedDate = dateLabel.trim();
+    const trimmedDoors = doorsTime.trim();
+    const resolvedDateLabel = trimmedDate
+      ? trimmedDoors && !trimmedDate.toLowerCase().includes(trimmedDoors.toLowerCase()) && !/\d{1,2}(?::\d{2})?\s*(?:AM|PM)/i.test(trimmedDate)
+        ? `${trimmedDate} • ${trimmedDoors}`
+        : trimmedDate
+      : `${when === 'today' ? 'Tonight' : when === 'tomorrow' ? 'Tomorrow' : 'This Saturday'} • ${trimmedDoors || '10:00 PM'}`;
+
     const created = addEvent({
       title: title.trim(),
       flyerHeadline: (flyerHeadline.trim() || title.trim()).toUpperCase().slice(0, 28),
@@ -163,14 +202,14 @@ export default function PromoteScreen() {
       country,
       location: location.trim(),
       venueName: venueName.trim() || 'Featured Dancehall Venue',
-      dateLabel:
-        dateLabel.trim() ||
-        (when === 'today' ? 'Tonight • 10:00 PM' : when === 'tomorrow' ? 'Tomorrow • 9:00 PM' : 'This Saturday • 10:00 PM'),
+      dateLabel: resolvedDateLabel,
       when,
       category,
-      price: price.trim() || '$30 Door',
+      price: price.trim() || ticketDetails.trim() || '$30 Door',
       sound: sound.trim() || 'Guest Selectors',
       organizer: organizer.trim() || 'Verified Promoter',
+      ageLimit: ageLimit.trim() || undefined,
+      dressCode: dressCode.trim() || undefined,
       description:
         description.trim() ||
         'Featured Jamaican dancehall event submitted via DancehallEvents.com mobile app.',
@@ -187,9 +226,13 @@ export default function PromoteScreen() {
     setLocation('');
     setVenueName('');
     setDateLabel('');
+    setDoorsTime('');
     setPrice('');
+    setTicketDetails('');
     setSound('');
     setOrganizer('');
+    setAgeLimit('');
+    setDressCode('');
     setDescription('');
 
     router.push({
@@ -469,7 +512,7 @@ export default function PromoteScreen() {
                   {WHEN_CHOICES.map((w) => (
                     <Pressable
                       key={w.value}
-                      onPress={() => setWhen(w.value)}
+                      onPress={() => handleWhenSelect(w.value)}
                       style={[styles.choicePill, when === w.value && styles.choicePillActive]}
                     >
                       <Text
@@ -486,10 +529,16 @@ export default function PromoteScreen() {
               </View>
 
               <Field
-                label="DATE & TIME LABEL"
+                label="DATE & TIME"
                 value={dateLabel}
-                onChangeText={setDateLabel}
-                placeholder="e.g., Tonight • 10:00 PM"
+                onChangeText={handleDateLabelChange}
+                placeholder="e.g., Tonight • Doors 10:00 PM"
+              />
+              <Field
+                label="DOORS / START TIME"
+                value={doorsTime}
+                onChangeText={setDoorsTime}
+                placeholder="e.g., 10:00 PM"
               />
 
               <View style={styles.fieldGroup}>
@@ -521,7 +570,13 @@ export default function PromoteScreen() {
                 placeholder="e.g., $40 Door or $2,000 JMD"
               />
               <Field
-                label="SOUND SYSTEM / SELECTORS"
+                label="TICKET DETAILS"
+                value={ticketDetails}
+                onChangeText={setTicketDetails}
+                placeholder="e.g., Early Bird $25, VIP Cabanas available"
+              />
+              <Field
+                label="SOUND SYSTEM / LINEUP"
                 value={sound}
                 onChangeText={setSound}
                 placeholder="e.g., Stone Love / Bass Odyssey"
@@ -531,6 +586,25 @@ export default function PromoteScreen() {
                 value={organizer}
                 onChangeText={setOrganizer}
                 placeholder="e.g., Flex Nation Entertainment"
+              />
+              <Field
+                label="AGE LIMIT"
+                value={ageLimit}
+                onChangeText={setAgeLimit}
+                placeholder="e.g., 21+ with ID or 18+"
+              />
+              <Field
+                label="DRESS CODE"
+                value={dressCode}
+                onChangeText={setDressCode}
+                placeholder="e.g., Fresh Dancehall Streetwear or All White"
+              />
+              <Field
+                label="EVENT SUMMARY / DESCRIPTION"
+                value={description}
+                onChangeText={setDescription}
+                placeholder="Concise 1–2 sentence event summary..."
+                multiline
               />
 
               <Pressable
@@ -665,11 +739,13 @@ function Field({
   value,
   onChangeText,
   placeholder,
+  multiline = false,
 }: {
   label: string;
   value: string;
   onChangeText: (v: string) => void;
   placeholder: string;
+  multiline?: boolean;
 }) {
   return (
     <View style={styles.fieldGroup}>
@@ -679,7 +755,10 @@ function Field({
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={THEME.subtle}
-        style={styles.input}
+        multiline={multiline}
+        numberOfLines={multiline ? 3 : 1}
+        textAlignVertical={multiline ? 'top' : 'center'}
+        style={[styles.input, multiline && styles.inputMultiline]}
       />
     </View>
   );
@@ -990,6 +1069,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: THEME.ink,
     backgroundColor: THEME.surface,
+  },
+  inputMultiline: {
+    minHeight: 82,
+    fontWeight: '500',
+    lineHeight: 20,
   },
   inlinePills: {
     flexDirection: 'row',
