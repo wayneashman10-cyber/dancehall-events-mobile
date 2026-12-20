@@ -11,7 +11,9 @@ import type {
 
 export const WP_API_BASE = 'https://www.dancehallevents.com/wp-json/wp/v2';
 
-const DEFAULT_TIMEOUT_MS = 15000;
+const DEFAULT_TIMEOUT_MS = 20000;
+const PAGE_SIZE = 100;
+const MAX_PAGES_PER_COLLECTION = 6;
 const FLYER_STYLES: FlyerStyle[] = ['default', 'alt-2', 'alt-3', 'alt-4'];
 
 const PLACEHOLDER_TITLES = new Set([
@@ -53,6 +55,16 @@ interface WpEmbedded {
   'wp:term'?: WpTerm[][];
 }
 
+interface WpAcfAddress {
+  address?: string;
+  name?: string;
+  city?: string;
+  state?: string;
+  state_short?: string;
+  country?: string;
+  country_short?: string;
+}
+
 interface WpPost {
   id: number;
   date?: string;
@@ -74,6 +86,12 @@ export interface WordPressCatalog {
   organizers: Organizer[];
   venues: Venue[];
   syncedAt: string;
+}
+
+export interface RelationLookup {
+  organizersById?: Map<number, Organizer>;
+  venuesById?: Map<number, Venue>;
+  soundsById?: Map<number, SoundSystem>;
 }
 
 const NAMED_ENTITIES: Record<string, string> = {
@@ -140,6 +158,60 @@ function getMetaString(post: WpPost, keys: string[]): string {
   return '';
 }
 
+function extractNumericId(value: unknown): number | undefined {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+    return Math.trunc(value);
+  }
+  if (typeof value === 'string' && /^\d+$/.test(value.trim())) {
+    const num = parseInt(value.trim(), 10);
+    return num > 0 ? num : undefined;
+  }
+  if (Array.isArray(value) && value.length > 0) {
+    return extractNumericId(value[0]);
+  }
+  if (value && typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    return extractNumericId(obj.ID ?? obj.id);
+  }
+  return undefined;
+}
+
+function extractNumericIdList(value: unknown): number[] {
+  if (Array.isArray(value)) {
+    const ids: number[] = [];
+    for (const item of value) {
+      const id = extractNumericId(item);
+      if (id !== undefined) ids.push(id);
+    }
+    return Array.from(new Set(ids));
+  }
+  const single = extractNumericId(value);
+  return single !== undefined ? [single] : [];
+}
+
+function extractObjectTitle(value: unknown): string {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const obj = value as Record<string, unknown>;
+    const raw = obj.post_title ?? obj.title ?? obj.name;
+    if (typeof raw === 'string' && raw.trim()) {
+      return decodeHtmlEntities(raw.trim());
+    }
+  }
+  if (Array.isArray(value) && value.length > 0) {
+    return extractObjectTitle(value[0]);
+  }
+  return '';
+}
+
+function isTruthyAcfFlag(value: unknown): boolean {
+  if (value === true || value === 1) return true;
+  if (typeof value === 'string') {
+    const lower = value.trim().toLowerCase();
+    return lower === 'true' || lower === '1' || lower === 'yes';
+  }
+  return false;
+}
+
 function extractFeaturedImageUrl(post: WpPost): string | undefined {
   const media = post._embedded?.['wp:featuredmedia']?.[0];
   if (!media) return undefined;
@@ -204,7 +276,7 @@ export function inferCountry(text: string): EventCountry {
   const lower = text.toLowerCase();
 
   if (
-    /\b(jamaica|kingston|montego bay|mobay|st\.?\s*andrew|saint\s*andrew|st\.?\s*james|saint\s*james|st\.?\s*ann|saint\s*ann|ocho rios|ochi|negril|mandeville|south manchester|manchester,?\s*jm|st\.?\s*elizabeth|saint\s*elizabeth|santa cruz|balaclava|portmore|spanish town|clarendon|may pen|st\.?\s*catherine|saint\s*catherine|st\.?\s*mary|st\.?\s*thomas|westmoreland|savanna-la-mar|hanover|trelawny|falmouth|portland|port antonio|half way tree|jmd)\b/i.test(
+    /\b(jamaica|jm|kingston|montego bay|mobay|st\.?\s*andrew|saint\s*andrew|st\.?\s*james|saint\s*james|st\.?\s*ann|saint\s*ann|ocho rios|ochi|negril|mandeville|south manchester|manchester,?\s*jm|st\.?\s*elizabeth|saint\s*elizabeth|santa cruz|balaclava|portmore|spanish town|clarendon|may pen|st\.?\s*catherine|saint\s*catherine|st\.?\s*mary|st\.?\s*thomas|westmoreland|savanna-la-mar|hanover|trelawny|falmouth|portland|port antonio|half way tree|jmd)\b/i.test(
       lower
     )
   ) {
@@ -212,7 +284,7 @@ export function inferCountry(text: string): EventCountry {
   }
 
   if (
-    /\b(united kingdom|uk|england|london|brixton|croydon|lewisham|birmingham|bristol|leeds|nottingham|wolverhampton|shoreditch|hackney|peckham|tottenham|luton|gbp)\b/i.test(
+    /\b(united kingdom|gb|uk|england|london|brixton|croydon|lewisham|birmingham|bristol|leeds|nottingham|wolverhampton|shoreditch|hackney|peckham|tottenham|luton|gbp)\b/i.test(
       lower
     ) ||
     lower.includes('£')
@@ -221,7 +293,7 @@ export function inferCountry(text: string): EventCountry {
   }
 
   if (
-    /\b(canada|toronto|brampton|mississauga|scarborough|ottawa|montreal|calgary|edmonton|vancouver|ontario|alberta|quebec|eglinton|cad)\b/i.test(
+    /\b(canada|ca|toronto|brampton|mississauga|scarborough|ottawa|montreal|calgary|edmonton|vancouver|ontario|alberta|quebec|eglinton|cad)\b/i.test(
       lower
     )
   ) {
@@ -234,7 +306,7 @@ export function inferCountry(text: string): EventCountry {
 function mapCategory(terms: WpTerm[], title: string, text: string): EventCategory {
   const combined = `${terms.map((t) => `${t.name ?? ''} ${t.slug ?? ''}`).join(' ')} ${title} ${text}`.toLowerCase();
 
-  if (/\b(sound\s*clash|dubplate\s*clash|45\s*shootout|clash)\b/i.test(combined)) {
+  if (/\b(sound\s*clash|dubplate\s*clash|45\s*shootout|soundclash|clash)\b/i.test(combined)) {
     return 'Sound Clash';
   }
   if (/\b(stage\s*show|live\s*performance|concert|festival|showcase)\b/i.test(combined)) {
@@ -298,6 +370,41 @@ const MONTH_INDEX: Record<string, number> = {
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+function formatTimeString(rawTime: string): string {
+  const cleaned = cleanTba(rawTime);
+  if (!cleaned || /^tba\b/i.test(cleaned)) return '';
+
+  // Handle 24-hour HH:MM:SS or HH:MM from ACF (e.g. "22:00:00" -> "10:00 PM")
+  const match24 = cleaned.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (match24) {
+    const hours24 = parseInt(match24[1], 10);
+    const mins = match24[2];
+    if (hours24 >= 0 && hours24 <= 23) {
+      const period = hours24 >= 12 ? 'PM' : 'AM';
+      const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
+      return `${hours12}:${mins} ${period}`;
+    }
+  }
+
+  const first12 = cleaned.match(/(\d{1,2}:\d{2}\s*(?:AM|PM))/i);
+  if (first12) {
+    return first12[1].replace(/^0/, '').toUpperCase();
+  }
+  return cleaned;
+}
+
+function parseAcfDate(rawDate: string): Date | null {
+  const trimmed = rawDate.trim();
+  // ACF Ymd format: "20270306"
+  const ymd = trimmed.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (ymd) {
+    const d = new Date(parseInt(ymd[1], 10), parseInt(ymd[2], 10) - 1, parseInt(ymd[3], 10));
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  const parsed = new Date(trimmed);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
 function parseEventDateAndWhen(
   post: WpPost,
   plainText: string,
@@ -306,13 +413,13 @@ function parseEventDateAndWhen(
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
-  const metaDate = getMetaString(post, ['_event_start_date', 'event_start_date', 'start_date', 'date']);
+  const metaDate = getMetaString(post, ['event_date', '_event_start_date', 'event_start_date', 'start_date', 'date']);
   let eventDate: Date | null = null;
   let explicitDateText = '';
 
   if (metaDate) {
-    const parsed = new Date(metaDate);
-    if (!Number.isNaN(parsed.getTime())) {
+    const parsed = parseAcfDate(metaDate);
+    if (parsed) {
       eventDate = parsed;
       explicitDateText = `${SHORT_MONTHS[parsed.getMonth()]} ${parsed.getDate()}`;
     }
@@ -337,13 +444,7 @@ function parseEventDateAndWhen(
     }
   }
 
-  // Normalize time string (e.g. "09:00 PM Until 04:00 AM" -> "9:00 PM")
-  let shortTime = '';
-  const cleanedTime = cleanTba(timeField);
-  if (cleanedTime && !/^tba\b/i.test(cleanedTime)) {
-    const firstTime = cleanedTime.match(/(\d{1,2}:\d{2}\s*(?:AM|PM))/i);
-    shortTime = firstTime ? firstTime[1].replace(/^0/, '') : cleanedTime;
-  }
+  const shortTime = formatTimeString(timeField);
 
   if (eventDate) {
     const startOfEvent = new Date(eventDate.getFullYear(), eventDate.getMonth(), eventDate.getDate());
@@ -367,7 +468,6 @@ function parseEventDateAndWhen(
     };
   }
 
-  // Fallback when no explicit calendar date is present in content/meta
   const lower = plainText.toLowerCase();
   if (/\b(tonight|today)\b/.test(lower)) {
     return { dateLabel: shortTime ? `Tonight • ${shortTime}` : 'Tonight', when: 'today' };
@@ -393,9 +493,17 @@ function parseEventDateAndWhen(
   };
 }
 
-function extractPrice(post: WpPost, plainText: string): string {
-  const fromMeta = getMetaString(post, ['_event_ticket_price', 'ticket_price', 'admission', 'price']);
-  if (fromMeta) return fromMeta;
+function extractPrice(post: WpPost, plainText: string, country: EventCountry): string {
+  const fromMeta = getMetaString(post, ['door_price', '_event_ticket_price', 'ticket_price', 'admission', 'price']);
+  if (fromMeta) {
+    if (/^\d[\d,.]*$/.test(fromMeta)) {
+      if (country === 'UK') return `£${fromMeta} Door`;
+      if (country === 'JM') return `$${fromMeta} JMD`;
+      if (country === 'CA') return `$${fromMeta} CAD`;
+      return `$${fromMeta} Door`;
+    }
+    return fromMeta;
+  }
 
   const bulletPrice = cleanTba(
     extractBulletField(plainText, /^(?:admission|price|tickets?|entry)\s*:\s*(.+)$/i)
@@ -420,16 +528,80 @@ function buildCleanDescription(plainText: string, title: string): string {
   return joined || `${title} — live dancehall event listing from DancehallEvents.com.`;
 }
 
-export function mapWpPostToEvent(post: WpPost, index: number): DancehallEvent {
+function extractAcfLocation(acf: Record<string, unknown>): { location: string; venueHint: string; countryHint: string } {
+  const addrObj =
+    acf.venue_address && typeof acf.venue_address === 'object' && !Array.isArray(acf.venue_address)
+      ? (acf.venue_address as WpAcfAddress)
+      : null;
+
+  const countryHint = [
+    addrObj?.country_short,
+    addrObj?.country,
+    typeof acf.event_parish === 'string' && acf.event_parish ? 'Jamaica' : '',
+    typeof acf.event_region_uk === 'string' && acf.event_region_uk ? 'United Kingdom' : '',
+    typeof acf.event_province_ca === 'string' && acf.event_province_ca ? 'Canada' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const city =
+    addrObj?.city ||
+    (typeof acf.event_city === 'string' ? acf.event_city.trim() : '') ||
+    (typeof acf.town__area === 'string' ? acf.town__area.trim() : '') ||
+    (typeof acf.event_county === 'string' ? acf.event_county.trim() : '');
+
+  const region =
+    addrObj?.state ||
+    (typeof acf.event_parish === 'string' ? acf.event_parish.trim() : '') ||
+    (typeof acf.event_region_uk === 'string' ? acf.event_region_uk.trim() : '') ||
+    (typeof acf.event_province_ca === 'string' ? acf.event_province_ca.trim() : '') ||
+    (typeof acf.event_state === 'string' ? acf.event_state.trim() : '');
+
+  const parts = Array.from(new Set([city, region].filter((p) => p && p.length > 0)));
+  const location = parts.length > 0 ? parts.join(', ') : addrObj?.address?.trim() || '';
+  const venueHint = addrObj?.name && addrObj.name !== city ? addrObj.name.trim() : '';
+
+  return { location, venueHint, countryHint };
+}
+
+export function mapWpPostToEvent(
+  post: WpPost,
+  index: number,
+  lookup: RelationLookup = {}
+): DancehallEvent {
+  const acf = getAcfRecord(post);
   const title = decodeHtmlEntities(post.title?.rendered ?? '').trim() || `Dancehall Event #${post.id}`;
   const plainText = stripHtml(post.content?.rendered ?? post.excerpt?.rendered ?? '');
   const terms = extractEmbeddedTerms(post);
   const locationTaxonomies = extractLocationTaxonomies(terms);
   const flyerImage = extractFeaturedImageUrl(post);
 
-  // Extract venue & location from "Venue in City hosts this session..." or "Venue hosts this session..."
-  let venueName = getMetaString(post, ['_event_venue_name', 'venue_name', 'venue']);
-  let location = getMetaString(post, ['_event_location', 'event_location', 'location']);
+  // 1. Prioritize ACF relationships (assigned_organizer, event_venues, sound_system) BEFORE content scraping
+  const organizerWpId = extractNumericId(acf.assigned_organizer);
+  const resolvedOrganizerFromAcf =
+    (organizerWpId !== undefined ? lookup.organizersById?.get(organizerWpId)?.name : undefined) ||
+    extractObjectTitle(acf.assigned_organizer);
+
+  const venueWpId = extractNumericId(acf.event_venues);
+  const resolvedVenueFromAcf =
+    (venueWpId !== undefined ? lookup.venuesById?.get(venueWpId) : undefined);
+
+  const soundWpIds = extractNumericIdList(acf.sound_system);
+  const resolvedSoundsFromAcf = soundWpIds
+    .map((id) => lookup.soundsById?.get(id)?.name)
+    .filter((name): name is string => Boolean(name));
+
+  // 2. Location & Venue resolution (ACF venue + address first, then content fallback)
+  const acfLoc = extractAcfLocation(acf);
+  let venueName =
+    resolvedVenueFromAcf?.name ||
+    extractObjectTitle(acf.event_venues) ||
+    getMetaString(post, ['_event_venue_name', 'venue_name', 'venue']) ||
+    acfLoc.venueHint;
+  let location =
+    acfLoc.location ||
+    getMetaString(post, ['_event_location', 'event_location', 'location']) ||
+    (resolvedVenueFromAcf && resolvedVenueFromAcf.city !== 'Location TBA' ? resolvedVenueFromAcf.city : '');
 
   if (!venueName || !location) {
     const hostsInMatch = plainText.match(
@@ -459,22 +631,26 @@ export function mapWpPostToEvent(post: WpPost, index: number): DancehallEvent {
     venueName = location !== 'Location TBA' ? location : 'Venue TBA';
   }
 
+  // 3. Organizer resolution (acf.assigned_organizer FIRST, then meta/content fallback)
   const organizerFromBullet = cleanTba(
     extractBulletField(plainText, /^presented\s*\/?\s*organized\s+by\s*:\s*(.+)$/i)
   );
   const organizerFromIntro = plainText.match(/^([^\n]{2,80}?)\s+presents\s+/i)?.[1]?.trim() ?? '';
   const organizer =
+    resolvedOrganizerFromAcf ||
     getMetaString(post, ['_event_organizer_name', 'organizer']) ||
     organizerFromBullet ||
     cleanTba(organizerFromIntro) ||
     'DancehallEvents Promoter';
 
+  // 4. Sound system resolution (acf.sound_system IDs FIRST, then meta/content fallback)
   const soundFromBullet = cleanTba(
     extractBulletField(plainText, /^music\s*(?:&|and)?\s*sounds?\s*(?:powered\s+by)?\s*:\s*(.+)$/i)
   );
   const soundFromIntro = plainText.match(/featuring\s+music\s+by\s+([^.\n]{2,90})/i)?.[1]?.trim() ?? '';
   const sound =
-    getMetaString(post, ['sound_system', 'music_by', 'selectors']) ||
+    (resolvedSoundsFromAcf.length > 0 ? resolvedSoundsFromAcf.join(', ') : '') ||
+    getMetaString(post, ['music_by', 'selectors']) ||
     soundFromBullet ||
     cleanTba(soundFromIntro) ||
     'Guest Selectors & DJs';
@@ -490,23 +666,30 @@ export function mapWpPostToEvent(post: WpPost, index: number): DancehallEvent {
     undefined;
 
   const timeField =
-    getMetaString(post, ['_event_start_time', 'event_time', 'time']) ||
+    getMetaString(post, ['event_time', '_event_start_time', 'time']) ||
     extractBulletField(plainText, /^time\s*:\s*(.+)$/i);
 
   const { dateLabel, when } = parseEventDateAndWhen(post, plainText, timeField);
-  const country = inferCountry(`${locationTaxonomies.join(' ')} ${location} ${venueName} ${plainText}`);
+  const country = inferCountry(
+    `${acfLoc.countryHint} ${locationTaxonomies.join(' ')} ${location} ${venueName} ${plainText}`
+  );
   const category = mapCategory(terms, title, plainText);
-  const price = extractPrice(post, plainText);
+  const price = extractPrice(post, plainText, country);
+  const ticketUrl = getMetaString(post, ['ticket_url']) || undefined;
   const description = buildCleanDescription(plainText, title);
 
+  // 5. Prioritize acf.featured_event strictly when present
+  const hasExplicitFeaturedAcf = 'featured_event' in acf;
   const classList = post.class_list ?? [];
-  const explicitlyFeatured =
-    classList.some((c) => c.includes('featured') || c === 'sticky') ||
-    getAcfRecord(post).featured === true;
-  const featured = explicitlyFeatured || (Boolean(flyerImage) && index < 6);
+  const featured = hasExplicitFeaturedAcf
+    ? isTruthyAcfFlag(acf.featured_event)
+    : isTruthyAcfFlag(acf.featured) ||
+      classList.some((c) => c.includes('featured') || c === 'sticky') ||
+      (Boolean(flyerImage) && index < 6);
 
   return {
     id: `wp-evt-${post.id}`,
+    wpId: post.id,
     title,
     flyerHeadline: buildFlyerHeadline(title),
     flyerImage,
@@ -514,12 +697,17 @@ export function mapWpPostToEvent(post: WpPost, index: number): DancehallEvent {
     location,
     locationTaxonomies: locationTaxonomies.length > 0 ? locationTaxonomies : undefined,
     venueName,
+    venueId: venueWpId !== undefined ? `wp-ven-${venueWpId}` : undefined,
+    venueWpId,
     dateLabel,
     when,
     category,
     price,
+    ticketUrl,
     sound,
+    soundWpIds: soundWpIds.length > 0 ? soundWpIds : undefined,
     organizer,
+    organizerWpId,
     description,
     featured,
     styleClass: pickStyleClass(post.id),
@@ -599,6 +787,7 @@ export function mapWpPostToSoundSystem(post: WpPost): SoundSystem | null {
 
   return {
     id: `wp-snd-${post.id}`,
+    wpId: post.id,
     name,
     origin,
     country,
@@ -653,6 +842,7 @@ export function mapWpPostToOrganizer(post: WpPost): Organizer | null {
 
   return {
     id: `wp-org-${post.id}`,
+    wpId: post.id,
     name,
     region,
     country,
@@ -716,6 +906,7 @@ export function mapWpPostToVenue(post: WpPost): Venue | null {
 
   return {
     id: `wp-ven-${post.id}`,
+    wpId: post.id,
     name,
     city,
     address,
@@ -728,12 +919,16 @@ export function mapWpPostToVenue(post: WpPost): Venue | null {
   };
 }
 
-async function fetchWpCollection(endpoint: string, query: string): Promise<WpPost[]> {
+async function fetchWpPage(
+  endpoint: string,
+  baseQuery: string,
+  page: number
+): Promise<{ items: WpPost[]; totalPages: number }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
 
   try {
-    const url = `${WP_API_BASE}/${endpoint}?${query}`;
+    const url = `${WP_API_BASE}/${endpoint}?${baseQuery}&per_page=${PAGE_SIZE}&page=${page}`;
     const response = await fetch(url, {
       method: 'GET',
       headers: {
@@ -743,62 +938,113 @@ async function fetchWpCollection(endpoint: string, query: string): Promise<WpPos
     });
 
     if (!response.ok) {
-      throw new Error(`WordPress API ${endpoint} failed with HTTP ${response.status}`);
+      throw new Error(`WordPress API ${endpoint} (page ${page}) failed with HTTP ${response.status}`);
     }
 
+    const totalPagesHeader = response.headers.get('X-WP-TotalPages') ?? response.headers.get('x-wp-totalpages');
+    const totalPages = Math.max(1, parseInt(totalPagesHeader ?? '1', 10) || 1);
     const data: unknown = await response.json();
-    return Array.isArray(data) ? (data as WpPost[]) : [];
+    return {
+      items: Array.isArray(data) ? (data as WpPost[]) : [],
+      totalPages,
+    };
   } finally {
     clearTimeout(timer);
   }
 }
 
-export async function fetchWordPressEvents(perPage = 50): Promise<DancehallEvent[]> {
-  const posts = await fetchWpCollection('event_listing', `_embed&per_page=${perPage}`);
-  return posts.map((post, idx) => mapWpPostToEvent(post, idx));
+async function fetchAllWpPages(endpoint: string, baseQuery: string): Promise<WpPost[]> {
+  const first = await fetchWpPage(endpoint, baseQuery, 1);
+  const cappedPages = Math.min(first.totalPages, MAX_PAGES_PER_COLLECTION);
+  if (cappedPages <= 1) {
+    return first.items;
+  }
+
+  const restPromises: Promise<{ items: WpPost[]; totalPages: number }>[] = [];
+  for (let p = 2; p <= cappedPages; p++) {
+    restPromises.push(fetchWpPage(endpoint, baseQuery, p));
+  }
+
+  const restResults = await Promise.allSettled(restPromises);
+  const combined = [...first.items];
+  for (const res of restResults) {
+    if (res.status === 'fulfilled') {
+      combined.push(...res.value.items);
+    }
+  }
+  return combined;
 }
 
-export async function fetchWordPressSoundSystems(perPage = 50): Promise<SoundSystem[]> {
-  const posts = await fetchWpCollection('sound_systems', `_embed&per_page=${perPage}`);
+export async function fetchWordPressEvents(lookup: RelationLookup = {}): Promise<DancehallEvent[]> {
+  const posts = await fetchAllWpPages('event_listing', '_embed');
+  return posts.map((post, idx) => mapWpPostToEvent(post, idx, lookup));
+}
+
+export async function fetchWordPressSoundSystems(): Promise<SoundSystem[]> {
+  const posts = await fetchAllWpPages('sound_systems', '_embed');
   return posts.map(mapWpPostToSoundSystem).filter((item): item is SoundSystem => item !== null);
 }
 
-export async function fetchWordPressOrganizers(perPage = 50): Promise<Organizer[]> {
-  const posts = await fetchWpCollection('event_organizers', `_embed&per_page=${perPage}`);
+export async function fetchWordPressOrganizers(): Promise<Organizer[]> {
+  const posts = await fetchAllWpPages('event_organizers', '_embed');
   return posts.map(mapWpPostToOrganizer).filter((item): item is Organizer => item !== null);
 }
 
-export async function fetchWordPressVenues(perPage = 50): Promise<Venue[]> {
+export async function fetchWordPressVenues(): Promise<Venue[]> {
   // Scope _embed to wp:featuredmedia on event_venues because its taxonomy shares the same
   // rest_base ("event_venues"), which otherwise causes WordPress to self-embed full venue posts.
-  const posts = await fetchWpCollection('event_venues', `_embed=wp:featuredmedia&per_page=${perPage}`);
+  const posts = await fetchAllWpPages('event_venues', '_embed=wp:featuredmedia');
   return posts.map(mapWpPostToVenue).filter((item): item is Venue => item !== null);
 }
 
 export async function fetchWordPressCatalog(): Promise<WordPressCatalog> {
-  const [eventsRes, soundsRes, organizersRes, venuesRes] = await Promise.allSettled([
-    fetchWordPressEvents(),
+  // Fetch all 4 paginated collections concurrently, then resolve ACF relationship IDs
+  // (assigned_organizer, event_venues, sound_system) onto events before falling back to content scraping.
+  const [rawEventsRes, soundsRes, organizersRes, venuesRes] = await Promise.allSettled([
+    fetchAllWpPages('event_listing', '_embed'),
     fetchWordPressSoundSystems(),
     fetchWordPressOrganizers(),
     fetchWordPressVenues(),
   ]);
 
   const allFailed =
-    eventsRes.status === 'rejected' &&
+    rawEventsRes.status === 'rejected' &&
     soundsRes.status === 'rejected' &&
     organizersRes.status === 'rejected' &&
     venuesRes.status === 'rejected';
 
   if (allFailed) {
-    const reason = eventsRes.reason instanceof Error ? eventsRes.reason.message : 'Unable to reach DancehallEvents.com';
+    const reason =
+      rawEventsRes.reason instanceof Error
+        ? rawEventsRes.reason.message
+        : 'Unable to reach DancehallEvents.com';
     throw new Error(reason);
   }
 
+  const soundSystems = soundsRes.status === 'fulfilled' ? soundsRes.value : [];
+  const organizers = organizersRes.status === 'fulfilled' ? organizersRes.value : [];
+  const venues = venuesRes.status === 'fulfilled' ? venuesRes.value : [];
+
+  const lookup: RelationLookup = {
+    organizersById: new Map(
+      organizers.filter((o) => o.wpId !== undefined).map((o) => [o.wpId!, o])
+    ),
+    venuesById: new Map(venues.filter((v) => v.wpId !== undefined).map((v) => [v.wpId!, v])),
+    soundsById: new Map(
+      soundSystems.filter((s) => s.wpId !== undefined).map((s) => [s.wpId!, s])
+    ),
+  };
+
+  const events =
+    rawEventsRes.status === 'fulfilled'
+      ? rawEventsRes.value.map((post, idx) => mapWpPostToEvent(post, idx, lookup))
+      : [];
+
   return {
-    events: eventsRes.status === 'fulfilled' ? eventsRes.value : [],
-    soundSystems: soundsRes.status === 'fulfilled' ? soundsRes.value : [],
-    organizers: organizersRes.status === 'fulfilled' ? organizersRes.value : [],
-    venues: venuesRes.status === 'fulfilled' ? venuesRes.value : [],
+    events,
+    soundSystems,
+    organizers,
+    venues,
     syncedAt: new Date().toISOString(),
   };
 }

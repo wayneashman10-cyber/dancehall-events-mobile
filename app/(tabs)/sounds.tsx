@@ -167,9 +167,14 @@ export default function SoundsScreen() {
         <View style={styles.listWrap}>
           {tab === 'sounds'
             ? filteredSounds.map((sound) => {
-                const matching = events.filter((ev) =>
-                  ev.sound.toLowerCase().includes(sound.name.split('/')[0].trim().toLowerCase())
-                );
+                const matching = events.filter((ev) => {
+                  if (sound.wpId !== undefined && ev.soundWpIds?.includes(sound.wpId)) {
+                    return true;
+                  }
+                  return ev.sound
+                    .toLowerCase()
+                    .includes(sound.name.split('/')[0].trim().toLowerCase());
+                });
                 const colors = FLYER_GRADIENTS[sound.accentStyle] ?? FLYER_GRADIENTS.default;
 
                 return (
@@ -224,9 +229,12 @@ export default function SoundsScreen() {
                 );
               })
             : filteredOrganizers.map((org) => {
-                const matching = events.filter((ev) =>
-                  ev.organizer.toLowerCase().includes(org.name.toLowerCase())
-                );
+                const matching = events.filter((ev) => {
+                  if (org.wpId !== undefined && ev.organizerWpId !== undefined) {
+                    return ev.organizerWpId === org.wpId;
+                  }
+                  return ev.organizer.toLowerCase().includes(org.name.toLowerCase());
+                });
                 return (
                   <View key={org.id} style={styles.card}>
                     <View style={styles.orgCardBody}>

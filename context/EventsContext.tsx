@@ -8,7 +8,7 @@ import { DancehallEvent, Organizer, SoundSystem, Venue } from '@/types/events';
 const STORAGE_EVENTS_KEY = '@dancehallevents:custom_events_v1';
 const STORAGE_SAVED_KEY = '@dancehallevents:saved_ids_v1';
 const STORAGE_PLAN_KEY = '@dancehallevents:selected_plan_v1';
-const STORAGE_WP_CACHE_KEY = '@dancehallevents:wp_catalog_cache_v1';
+const STORAGE_WP_CACHE_KEY = '@dancehallevents:wp_cache_v3';
 
 interface EventsContextValue {
   events: DancehallEvent[];

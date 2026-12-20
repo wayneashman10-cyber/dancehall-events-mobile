@@ -15,6 +15,7 @@ export type FlyerStyle = 'default' | 'alt-2' | 'alt-3' | 'alt-4';
 
 export interface DancehallEvent {
   id: string;
+  wpId?: number;
   title: string;
   flyerHeadline: string;
   flyerImage?: string;
@@ -23,12 +24,16 @@ export interface DancehallEvent {
   locationTaxonomies?: string[];
   venueName: string;
   venueId?: string;
+  venueWpId?: number;
   dateLabel: string;
   when: EventWhen;
   category: EventCategory;
   price: string;
+  ticketUrl?: string;
   sound: string;
+  soundWpIds?: number[];
   organizer: string;
+  organizerWpId?: number;
   description: string;
   featured: boolean;
   styleClass: FlyerStyle;
@@ -40,6 +45,7 @@ export interface DancehallEvent {
 
 export interface SoundSystem {
   id: string;
+  wpId?: number;
   name: string;
   origin: string;
   country: EventCountry;
@@ -54,6 +60,7 @@ export interface SoundSystem {
 
 export interface Organizer {
   id: string;
+  wpId?: number;
   name: string;
   region: string;
   country: EventCountry;
@@ -66,6 +73,7 @@ export interface Organizer {
 
 export interface Venue {
   id: string;
+  wpId?: number;
   name: string;
   city: string;
   address: string;

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   ImageBackground,
@@ -16,12 +16,89 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CARD_SHADOW, FLYER_GRADIENTS, THEME } from '@/constants/theme';
 import { useEvents } from '@/context/EventsContext';
+import { DancehallEvent } from '@/types/events';
+
+function MiniEventSlide({
+  item,
+  onPress,
+}: {
+  item: DancehallEvent;
+  onPress: () => void;
+}) {
+  const [imgErr, setImgErr] = useState(false);
+  const colors = FLYER_GRADIENTS[item.styleClass] ?? FLYER_GRADIENTS.default;
+  const showImg = Boolean(item.flyerImage) && !imgErr;
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.miniCard, pressed && { opacity: 0.92 }]}
+      accessibilityRole="button"
+    >
+      {showImg ? (
+        <ImageBackground
+          source={{ uri: item.flyerImage }}
+          resizeMode="cover"
+          style={styles.miniFlyerBg}
+          onError={() => setImgErr(true)}
+        >
+          <LinearGradient
+            colors={['rgba(15, 23, 42, 0.25)', 'rgba(15, 23, 42, 0.82)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0, y: 1 }}
+            style={styles.miniFlyer}
+          >
+            {item.featured ? (
+              <View style={styles.miniFeatBadge}>
+                <Text style={styles.miniFeatText}>FEATURED</Text>
+              </View>
+            ) : (
+              <View />
+            )}
+            <Text style={styles.miniHeadline} numberOfLines={2}>
+              {item.flyerHeadline}
+            </Text>
+          </LinearGradient>
+        </ImageBackground>
+      ) : (
+        <LinearGradient
+          colors={colors}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.miniFlyer}
+        >
+          {item.featured ? (
+            <View style={styles.miniFeatBadge}>
+              <Text style={styles.miniFeatText}>FEATURED</Text>
+            </View>
+          ) : (
+            <View />
+          )}
+          <Text style={styles.miniHeadline} numberOfLines={2}>
+            {item.flyerHeadline}
+          </Text>
+        </LinearGradient>
+      )}
+      <View style={styles.miniBody}>
+        <Text style={styles.miniTitle} numberOfLines={2}>
+          {item.title}
+        </Text>
+        <Text style={styles.miniMeta} numberOfLines={1}>
+          {item.dateLabel}
+        </Text>
+        <Text style={styles.miniMeta} numberOfLines={1}>
+          {item.location}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
 
 export default function EventDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { getEventById, isSaved, toggleSave } = useEvents();
+  const { events, getEventById, isSaved, toggleSave } = useEvents();
 
   const [rsvped, setRsvped] = useState(false);
   const [imageError, setImageError] = useState(false);
@@ -31,6 +108,36 @@ export default function EventDetailScreen() {
   useEffect(() => {
     setImageError(false);
   }, [event?.flyerImage]);
+
+  const moreFromOrganizer = useMemo(() => {
+    if (!event) return [];
+    const orgNameLower = event.organizer.trim().toLowerCase();
+    return events
+      .filter((ev) => {
+        if (ev.id === event.id) return false;
+        if (event.organizerWpId !== undefined && ev.organizerWpId !== undefined) {
+          return ev.organizerWpId === event.organizerWpId;
+        }
+        return orgNameLower.length > 0 && ev.organizer.trim().toLowerCase() === orgNameLower;
+      })
+      .slice(0, 8);
+  }, [events, event]);
+
+  const relatedFeaturedEvents = useMemo(() => {
+    if (!event) return [];
+    const orgIds = new Set(moreFromOrganizer.map((e) => e.id));
+    const candidates = events.filter(
+      (ev) => ev.id !== event.id && ev.featured && !orgIds.has(ev.id)
+    );
+    const ranked = [...candidates].sort((a, b) => {
+      const aScore =
+        (a.country === event.country ? 2 : 0) + (a.category === event.category ? 1 : 0);
+      const bScore =
+        (b.country === event.country ? 2 : 0) + (b.category === event.category ? 1 : 0);
+      return bScore - aScore;
+    });
+    return ranked.slice(0, 8);
+  }, [events, event, moreFromOrganizer]);
 
   if (!event) {
     return (
@@ -238,6 +345,52 @@ export default function EventDetailScreen() {
               </View>
             ) : null}
           </View>
+
+          {/* More Events from This Organizer */}
+          {moreFromOrganizer.length > 0 ? (
+            <View style={styles.relatedSection}>
+              <Text style={styles.blockHeading}>
+                MORE EVENTS FROM {event.organizer.toUpperCase()}
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.miniStrip}
+              >
+                {moreFromOrganizer.map((item) => (
+                  <MiniEventSlide
+                    key={item.id}
+                    item={item}
+                    onPress={() =>
+                      router.push({ pathname: '/event/[id]', params: { id: item.id } })
+                    }
+                  />
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
+
+          {/* Related Featured Events */}
+          {relatedFeaturedEvents.length > 0 ? (
+            <View style={styles.relatedSection}>
+              <Text style={styles.blockHeading}>RELATED FEATURED EVENTS</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.miniStrip}
+              >
+                {relatedFeaturedEvents.map((item) => (
+                  <MiniEventSlide
+                    key={item.id}
+                    item={item}
+                    onPress={() =>
+                      router.push({ pathname: '/event/[id]', params: { id: item.id } })
+                    }
+                  />
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
         </View>
       </ScrollView>
 
@@ -540,5 +693,68 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontWeight: '800',
     fontSize: 14,
+  },
+  relatedSection: {
+    marginTop: 4,
+  },
+  miniStrip: {
+    gap: 12,
+    paddingRight: 8,
+  },
+  miniCard: {
+    width: 210,
+    backgroundColor: THEME.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    overflow: 'hidden',
+    ...CARD_SHADOW,
+  },
+  miniFlyerBg: {
+    width: '100%',
+    backgroundColor: THEME.ink,
+  },
+  miniFlyer: {
+    height: 112,
+    padding: 10,
+    justifyContent: 'space-between',
+  },
+  miniFeatBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: THEME.gold,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 5,
+  },
+  miniFeatText: {
+    color: '#111827',
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 0.4,
+  },
+  miniHeadline: {
+    color: '#ffffff',
+    fontSize: 13.5,
+    fontWeight: '900',
+    lineHeight: 16,
+    textTransform: 'uppercase',
+    textShadowColor: 'rgba(0,0,0,0.45)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 5,
+  },
+  miniBody: {
+    padding: 10,
+    gap: 3,
+  },
+  miniTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: THEME.ink,
+    lineHeight: 17,
+  },
+  miniMeta: {
+    fontSize: 11.5,
+    color: THEME.muted,
+    fontWeight: '600',
   },
 });

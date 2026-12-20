@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { BrandHeader } from '@/components/BrandHeader';
 import { EventCard } from '@/components/EventCard';
+import { FeaturedCarousel } from '@/components/FeaturedCarousel';
 import { OptionPickerModal } from '@/components/OptionPickerModal';
 import { CARD_SHADOW, THEME } from '@/constants/theme';
 import { useEvents } from '@/context/EventsContext';
@@ -43,6 +44,11 @@ export default function EventsScreen() {
     COUNTRY_OPTIONS.find((c) => c.value === country)?.label ?? 'All Countries';
   const selectedWhenLabel =
     WHEN_OPTIONS.find((w) => w.value === when)?.label ?? 'All Upcoming Dates';
+
+  const featuredEvents = useMemo(
+    () => events.filter((ev) => ev.featured),
+    [events]
+  );
 
   const filteredEvents = useMemo(() => {
     const q = regionSearch.trim().toLowerCase();
@@ -182,6 +188,19 @@ export default function EventsScreen() {
             </View>
           </View>
         </View>
+
+        {/* Featured Events Carousel */}
+        {featuredEvents.length > 0 ? (
+          <FeaturedCarousel
+            events={featuredEvents}
+            onPressEvent={(ev) =>
+              router.push({
+                pathname: '/event/[id]',
+                params: { id: ev.id },
+              })
+            }
+          />
+        ) : null}
 
         {/* Events Section */}
         <View style={styles.section}>

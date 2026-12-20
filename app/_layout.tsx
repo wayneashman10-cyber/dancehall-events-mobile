@@ -5,6 +5,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import 'react-native-reanimated';
 
+import { AuthProvider } from '@/context/AuthContext';
 import { EventsProvider } from '@/context/EventsContext';
 import { THEME } from '@/constants/theme';
 
@@ -35,21 +36,30 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <EventsProvider>
-        <ThemeProvider value={AppTheme}>
-          <StatusBar style="dark" />
-          <Stack>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen
-              name="event/[id]"
-              options={{
-                headerShown: false,
-                presentation: 'card',
-              }}
-            />
-          </Stack>
-        </ThemeProvider>
-      </EventsProvider>
+      <AuthProvider>
+        <EventsProvider>
+          <ThemeProvider value={AppTheme}>
+            <StatusBar style="dark" />
+            <Stack>
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen
+                name="event/[id]"
+                options={{
+                  headerShown: false,
+                  presentation: 'card',
+                }}
+              />
+              <Stack.Screen
+                name="login"
+                options={{
+                  headerShown: false,
+                  presentation: 'modal',
+                }}
+              />
+            </Stack>
+          </ThemeProvider>
+        </EventsProvider>
+      </AuthProvider>
     </SafeAreaProvider>
   );
 }

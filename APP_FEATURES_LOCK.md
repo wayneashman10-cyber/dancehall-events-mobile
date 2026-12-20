@@ -25,9 +25,10 @@
 - **Organizer matching priority:** Always prioritize `acf.assigned_organizer` (`organizerWpId`, e.g., Flex Nation Entertainment `#10509`) before falling back to content/HTML scraping.
 
 ### Discovery & Event Detail Modules
-- **Featured Events carousel (`acf.featured_event`):** Keep the Featured Events showcase powered by `acf.featured_event`.
+- **Featured Events carousel (`components/FeaturedCarousel.tsx`, `acf.featured_event`):** Keep the horizontal Featured Events spotlight carousel powered by `acf.featured_event` mounted on `app/(tabs)/index.tsx`.
+- **Single-column EventCard feed:** Keep the main events list strictly 1 flyer card per row (`EventCard`).
 - **Event Detail cross-linking:** Keep **Related Featured Events** and **More Events from This Organizer** sections mounted on `app/event/[id].tsx`.
-- **Flyer image rendering:** Render real uploaded/WordPress `flyerImage` when available (in `EventCard`, `app/event/[id].tsx`, and `PromoteScreen` live preview), falling back cleanly to `FLYER_GRADIENTS` if absent or if image loading fails.
+- **Flyer image rendering:** Render real uploaded/WordPress `flyerImage` when available (in `EventCard`, `FeaturedCarousel`, `app/event/[id].tsx`, and `PromoteScreen` live preview), falling back cleanly to `FLYER_GRADIENTS` if absent or if image loading fails.
 
 ### Promote Form & AI Auto-Fill
 - **Gallery flyer upload:** Keep `expo-image-picker` gallery flyer selection (`assets/icon` / photo library permission in `app.json`) on `app/(tabs)/promote.tsx`.
@@ -35,13 +36,14 @@
 
 ### Branding & App Icons
 - **Custom launcher icons:** Keep `assets/icon.png` (1024×1024 solid `#FFFFFF` background, optically centered red calendar + megaphone logo) and `assets/adaptive-icon.png` (1024×1024 transparent background, optically centered inside Android's 66% circular safe zone).
-- **`app.json` icon config:** Keep `expo.icon: "./assets/icon.png"`, `expo.android.adaptiveIcon.foregroundImage: "./assets/adaptive-icon.png"`, `expo.android.adaptiveIcon.backgroundColor: "#FFFFFF"`, `expo.web.favicon: "./assets/icon.png"`, and `expo.android.package: "com.dancehallevents.app"`.
+- **`app.json` icon & OTA config:** Keep `expo.icon: "./assets/icon.png"`, `expo.android.adaptiveIcon.foregroundImage: "./assets/adaptive-icon.png"`, `expo.android.adaptiveIcon.backgroundColor: "#FFFFFF"`, `expo.web.favicon: "./assets/icon.png"`, `expo.android.package: "com.dancehallevents.app"`, `expo-updates`, and `eas.json` `preview` channel.
 
 ---
 
 ## DO NOT INCLUDE (Removed / Deprecated)
 
-- **Outside-the-card horizontal quick filter chip bar on Events (`app/(tabs)/index.tsx`):** Do **not** re-add the `QUICK_CHIPS` horizontal pill bar (`All Upcoming`, `Tonight`, `Tomorrow`, `This Weekend`, `Sound Clashes`, `Stage Shows`, `Saved`) below `searchCard`. Keep Country, Location, and When filters strictly inside the top search card only.
+- **Double-row / 2-flyers-per-row grid layout:** Do **not** render two event flyers side-by-side in one row; keep the events feed single-column (1 flyer per row).
+- **Outside-the-card "All Events" / horizontal quick filter chip bar on Events (`app/(tabs)/index.tsx`):** Do **not** re-add the `QUICK_CHIPS` horizontal pill bar (`All Upcoming`, `Tonight`, `Tomorrow`, `This Weekend`, `Sound Clashes`, `Stage Shows`, `Saved`) below `searchCard`. Keep Country, Location, and When filters strictly inside the top search card only.
 - **Firebase / Firestore:** Do **not** add Firebase Auth or Firestore; WordPress REST API + AsyncStorage is the backend and offline cache layer.
 - **Legacy Expo template adaptive icon overrides:** Do **not** re-add `android.adaptiveIcon.backgroundImage`, `android.adaptiveIcon.monochromeImage`, or `#dc2626` `backgroundColor` in `app.json` (these override the clean `#FFFFFF` background on Android/Samsung).
 - **Fixed hardcoded Android tab bar height without safe-area insets:** Do **not** revert `app/(tabs)/_layout.tsx` to a fixed `height: 64` without adding `useSafeAreaInsets().bottom`.

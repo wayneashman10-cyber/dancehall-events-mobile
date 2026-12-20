@@ -3,7 +3,11 @@
     "name": "DancehallEvents.com",
     "slug": "dancehall-events-mobile",
     "owner": "wayneashman10s-team",
-    "version": "1.0.0",
+    "version": "1.0.4",
+    "runtimeVersion": "1.0.4",
+    "updates": {
+      "url": "https://u.expo.dev/a83cecb0-edf1-4542-bbf2-a2b2700526fd"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "dancehallevents",
