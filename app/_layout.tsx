@@ -71,6 +71,13 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
+                name="dashboard"
+                options={{
+                  headerShown: false,
+                  presentation: 'card',
+                }}
+              />
+              <Stack.Screen
                 name="login"
                 options={{
                   headerShown: false,

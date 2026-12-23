@@ -22,12 +22,19 @@ export const BrandHeader = memo(function BrandHeader({ showSubmitButton = true }
       <View style={styles.authBar}>
         {user ? (
           <View style={styles.authLeftGroup}>
-            <View style={styles.userPill}>
+            <Pressable
+              onPress={() => router.push('/dashboard')}
+              hitSlop={6}
+              style={({ pressed }) => [styles.userPill, pressed && { opacity: 0.78 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Open My Dashboard"
+            >
               <Ionicons name="person-circle" size={15} color={THEME.green} />
               <Text style={styles.userName} numberOfLines={1}>
                 {user.displayName}
               </Text>
-            </View>
+              <Ionicons name="chevron-forward" size={12} color={THEME.muted} />
+            </Pressable>
             <Pressable onPress={() => signOut()} hitSlop={8} style={styles.authAction}>
               <Ionicons name="log-out-outline" size={14} color={THEME.muted} />
               <Text style={styles.authLink}>Sign Out</Text>

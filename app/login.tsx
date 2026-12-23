@@ -86,19 +86,11 @@ export default function LoginScreen() {
     setFeedback(null);
     setShowBrowserFallback(false);
 
-    const handleClose = () => {
-      if (router.canGoBack()) {
-        router.back();
-      } else {
-        router.replace('/');
-      }
-    };
-
     try {
       if (mode === 'login') {
         const res = await signIn(loginInput, passwordInput, useAppPassword);
         if (res.ok) {
-          handleClose();
+          router.replace('/dashboard');
         } else {
           setFeedback({ type: 'error', text: res.message });
           if (res.routeUnavailable && !useAppPassword) {
@@ -108,7 +100,7 @@ export default function LoginScreen() {
       } else {
         const res = await register(loginInput, emailInput, passwordInput);
         if (res.ok) {
-          handleClose();
+          router.replace('/dashboard');
         } else {
           setFeedback({ type: 'error', text: res.message });
           if (res.routeUnavailable) {
