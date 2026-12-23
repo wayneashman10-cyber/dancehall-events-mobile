@@ -217,9 +217,24 @@ function extractFeaturedImageUrl(post: WpPost): string | undefined {
   if (!media) return undefined;
   const sizes = media.media_details?.sizes;
   return (
-    sizes?.medium_large?.source_url ||
+    media.source_url ||
     sizes?.large?.source_url ||
+    sizes?.medium_large?.source_url ||
     sizes?.woocommerce_single?.source_url ||
+    undefined
+  );
+}
+
+function extractFeaturedThumbUrl(post: WpPost): string | undefined {
+  const media = post._embedded?.['wp:featuredmedia']?.[0];
+  if (!media) return undefined;
+  const sizes = media.media_details?.sizes;
+  return (
+    sizes?.medium?.source_url ||
+    sizes?.medium_large?.source_url ||
+    sizes?.woocommerce_thumbnail?.source_url ||
+    sizes?.woocommerce_single?.source_url ||
+    sizes?.large?.source_url ||
     media.source_url ||
     undefined
   );
@@ -575,6 +590,7 @@ export function mapWpPostToEvent(
   const terms = extractEmbeddedTerms(post);
   const locationTaxonomies = extractLocationTaxonomies(terms);
   const flyerImage = extractFeaturedImageUrl(post);
+  const flyerThumb = extractFeaturedThumbUrl(post);
 
   // 1. Prioritize ACF relationships (assigned_organizer, event_venues, sound_system) BEFORE content scraping
   const organizerWpId = extractNumericId(acf.assigned_organizer);
@@ -693,6 +709,7 @@ export function mapWpPostToEvent(
     title,
     flyerHeadline: buildFlyerHeadline(title),
     flyerImage,
+    flyerThumb,
     country,
     location,
     locationTaxonomies: locationTaxonomies.length > 0 ? locationTaxonomies : undefined,

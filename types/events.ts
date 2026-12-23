@@ -19,6 +19,7 @@ export interface DancehallEvent {
   title: string;
   flyerHeadline: string;
   flyerImage?: string;
+  flyerThumb?: string;
   country: EventCountry;
   location: string;
   locationTaxonomies?: string[];

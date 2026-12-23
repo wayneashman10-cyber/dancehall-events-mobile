@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { memo, useCallback, useEffect, useState } from 'react';
 import { ImageBackground, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,19 +9,37 @@ import { DancehallEvent } from '@/types/events';
 interface EventCardProps {
   event: DancehallEvent;
   saved: boolean;
-  onPress: () => void;
-  onToggleSave: () => void;
+  onPress: (eventId: string) => void;
+  onToggleSave: (eventId: string) => void;
 }
 
-export function EventCard({ event, saved, onPress, onToggleSave }: EventCardProps) {
+export const EventCard = memo(function EventCard({
+  event,
+  saved,
+  onPress,
+  onToggleSave,
+}: EventCardProps) {
   const [imageError, setImageError] = useState(false);
   const colors = FLYER_GRADIENTS[event.styleClass] ?? FLYER_GRADIENTS.default;
+  const cardImageUri = event.flyerThumb ?? event.flyerImage;
 
   useEffect(() => {
     setImageError(false);
-  }, [event.flyerImage]);
+  }, [cardImageUri]);
 
-  const showFlyerImage = Boolean(event.flyerImage) && !imageError;
+  const handlePress = useCallback(() => {
+    onPress(event.id);
+  }, [onPress, event.id]);
+
+  const handleToggleSave = useCallback(
+    (e: { stopPropagation: () => void }) => {
+      e.stopPropagation();
+      onToggleSave(event.id);
+    },
+    [onToggleSave, event.id]
+  );
+
+  const showFlyerImage = Boolean(cardImageUri) && !imageError;
 
   const flyerOverlay = (
     <>
@@ -37,10 +55,7 @@ export function EventCard({ event, saved, onPress, onToggleSave }: EventCardProp
             </View>
           ) : null}
           <Pressable
-            onPress={(e) => {
-              e.stopPropagation();
-              onToggleSave();
-            }}
+            onPress={handleToggleSave}
             hitSlop={8}
             style={styles.heartBtn}
             accessibilityRole="button"
@@ -65,14 +80,14 @@ export function EventCard({ event, saved, onPress, onToggleSave }: EventCardProp
 
   return (
     <Pressable
-      onPress={onPress}
+      onPress={handlePress}
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
       accessibilityRole="button"
       accessibilityLabel={`View details for ${event.title}`}
     >
       {showFlyerImage ? (
         <ImageBackground
-          source={{ uri: event.flyerImage }}
+          source={{ uri: cardImageUri }}
           resizeMode="cover"
           style={styles.flyerImageWrap}
           onError={() => setImageError(true)}
@@ -140,7 +155,7 @@ export function EventCard({ event, saved, onPress, onToggleSave }: EventCardProp
       </View>
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {

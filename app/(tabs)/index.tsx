@@ -1,8 +1,10 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
+  FlatList,
+  ListRenderItem,
+  Platform,
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -18,14 +20,14 @@ import { OptionPickerModal } from '@/components/OptionPickerModal';
 import { CARD_SHADOW, THEME } from '@/constants/theme';
 import { useEvents } from '@/context/EventsContext';
 import { COUNTRY_OPTIONS, LOCATION_PILLS, WHEN_OPTIONS } from '@/data/seedData';
-import { CountryCode, WhenFilter } from '@/types/events';
+import { CountryCode, DancehallEvent, WhenFilter } from '@/types/events';
 
 export default function EventsScreen() {
   const router = useRouter();
-  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const listRef = useRef<FlatList<DancehallEvent>>(null);
   const {
     events,
-    isSaved,
+    savedIds,
     toggleSave,
     regionSearch,
     setRegionSearch,
@@ -40,10 +42,16 @@ export default function EventsScreen() {
   const [countryModalOpen, setCountryModalOpen] = useState(false);
   const [whenModalOpen, setWhenModalOpen] = useState(false);
 
-  const selectedCountryLabel =
-    COUNTRY_OPTIONS.find((c) => c.value === country)?.label ?? 'All Countries';
-  const selectedWhenLabel =
-    WHEN_OPTIONS.find((w) => w.value === when)?.label ?? 'All Upcoming Dates';
+  const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
+
+  const selectedCountryLabel = useMemo(
+    () => COUNTRY_OPTIONS.find((c) => c.value === country)?.label ?? 'All Countries',
+    [country]
+  );
+  const selectedWhenLabel = useMemo(
+    () => WHEN_OPTIONS.find((w) => w.value === when)?.label ?? 'All Upcoming Dates',
+    [when]
+  );
 
   const featuredEvents = useMemo(
     () => events.filter((ev) => ev.featured),
@@ -69,39 +77,73 @@ export default function EventsScreen() {
     });
   }, [events, country, regionSearch, when]);
 
-  const handleResetFilters = () => {
+  const handleResetFilters = useCallback(() => {
     setCountry('ALL');
     setRegionSearch('');
     setWhen('ALL');
-  };
+  }, [setRegionSearch]);
 
-  const handleLocationPill = (query: string) => {
-    setCountry('ALL');
-    setRegionSearch(query);
-    scrollRef.current?.scrollTo({ y: 260, animated: true });
-  };
+  const handleLocationPill = useCallback(
+    (query: string) => {
+      setCountry('ALL');
+      setRegionSearch(query);
+      listRef.current?.scrollToOffset({ offset: 260, animated: true });
+    },
+    [setRegionSearch]
+  );
+
+  const handleScrollToResults = useCallback(() => {
+    listRef.current?.scrollToOffset({ offset: 420, animated: true });
+  }, []);
+
+  const handlePressEvent = useCallback(
+    (eventId: string) => {
+      router.push({
+        pathname: '/event/[id]',
+        params: { id: eventId },
+      });
+    },
+    [router]
+  );
+
+  const handlePressFeaturedEvent = useCallback(
+    (ev: DancehallEvent) => {
+      router.push({
+        pathname: '/event/[id]',
+        params: { id: ev.id },
+      });
+    },
+    [router]
+  );
+
+  const handleOpenPromote = useCallback(() => {
+    router.navigate('/promote');
+  }, [router]);
 
   const hasActiveFilters =
     country !== 'ALL' || regionSearch.trim().length > 0 || when !== 'ALL';
 
-  return (
-    <View style={styles.screen}>
-      <BrandHeader />
+  const keyExtractor = useCallback((item: DancehallEvent) => item.id, []);
 
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={refreshData}
-            tintColor={THEME.red}
-            colors={[THEME.red, THEME.green]}
-          />
-        }
-      >
+  const renderItem: ListRenderItem<DancehallEvent> = useCallback(
+    ({ item }) => (
+      <View style={styles.cardItemWrap}>
+        <EventCard
+          event={item}
+          saved={savedSet.has(item.id)}
+          onToggleSave={toggleSave}
+          onPress={handlePressEvent}
+        />
+      </View>
+    ),
+    [savedSet, toggleSave, handlePressEvent]
+  );
+
+  const listHeader = useMemo(
+    () => (
+      <View>
+        <BrandHeader />
+
         {syncError ? (
           <View style={styles.offlineBanner}>
             <Ionicons name="cloud-offline-outline" size={15} color={THEME.inkSecondary} />
@@ -174,7 +216,7 @@ export default function EventsScreen() {
 
             <View style={styles.searchActionRow}>
               <Pressable
-                onPress={() => scrollRef.current?.scrollTo({ y: 420, animated: true })}
+                onPress={handleScrollToResults}
                 style={({ pressed }) => [styles.findBtn, pressed && { opacity: 0.9 }]}
               >
                 <Ionicons name="search" size={16} color="#ffffff" />
@@ -193,16 +235,11 @@ export default function EventsScreen() {
         {featuredEvents.length > 0 ? (
           <FeaturedCarousel
             events={featuredEvents}
-            onPressEvent={(ev) =>
-              router.push({
-                pathname: '/event/[id]',
-                params: { id: ev.id },
-              })
-            }
+            onPressEvent={handlePressFeaturedEvent}
           />
         ) : null}
 
-        {/* Events Section */}
+        {/* Events Section Header */}
         <View style={styles.section}>
           <View style={styles.sectionHead}>
             <Text style={styles.sectionTitle}>FEATURED EVENTS</Text>
@@ -210,38 +247,45 @@ export default function EventsScreen() {
               Showing {filteredEvents.length} Event{filteredEvents.length === 1 ? '' : 's'}
             </Text>
           </View>
-
-          {filteredEvents.length === 0 ? (
-            <View style={styles.emptyBox}>
-              <Ionicons name="musical-notes-outline" size={32} color={THEME.subtle} />
-              <Text style={styles.emptyTitle}>No events match that filter yet</Text>
-              <Text style={styles.emptySubtitle}>
-                Try clearing the city/parish search or switching back to All Upcoming Dates.
-              </Text>
-              <Pressable onPress={handleResetFilters} style={styles.emptyBtn}>
-                <Text style={styles.emptyBtnText}>Show All Events</Text>
-              </Pressable>
-            </View>
-          ) : (
-            <View style={styles.cardsStack}>
-              {filteredEvents.map((ev) => (
-                <EventCard
-                  key={ev.id}
-                  event={ev}
-                  saved={isSaved(ev.id)}
-                  onToggleSave={() => toggleSave(ev.id)}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/event/[id]',
-                      params: { id: ev.id },
-                    })
-                  }
-                />
-              ))}
-            </View>
-          )}
         </View>
+      </View>
+    ),
+    [
+      syncError,
+      selectedCountryLabel,
+      selectedWhenLabel,
+      regionSearch,
+      setRegionSearch,
+      hasActiveFilters,
+      handleScrollToResults,
+      handleResetFilters,
+      featuredEvents,
+      handlePressFeaturedEvent,
+      filteredEvents.length,
+    ]
+  );
 
+  const listEmpty = useMemo(
+    () => (
+      <View style={styles.emptyWrap}>
+        <View style={styles.emptyBox}>
+          <Ionicons name="musical-notes-outline" size={32} color={THEME.subtle} />
+          <Text style={styles.emptyTitle}>No events match that filter yet</Text>
+          <Text style={styles.emptySubtitle}>
+            Try clearing the city/parish search or switching back to All Upcoming Dates.
+          </Text>
+          <Pressable onPress={handleResetFilters} style={styles.emptyBtn}>
+            <Text style={styles.emptyBtnText}>Show All Events</Text>
+          </Pressable>
+        </View>
+      </View>
+    ),
+    [handleResetFilters]
+  );
+
+  const listFooter = useMemo(
+    () => (
+      <View>
         {/* Browse by Location Pills */}
         <View style={styles.section}>
           <View style={styles.sectionHead}>
@@ -271,7 +315,7 @@ export default function EventsScreen() {
 
         {/* Promoter Callout Banner */}
         <Pressable
-          onPress={() => router.navigate('/promote')}
+          onPress={handleOpenPromote}
           style={({ pressed }) => [styles.promoBanner, pressed && { opacity: 0.94 }]}
         >
           <View style={styles.promoBadge}>
@@ -287,7 +331,38 @@ export default function EventsScreen() {
             <Ionicons name="arrow-forward" size={15} color="#ffffff" />
           </View>
         </Pressable>
-      </ScrollView>
+      </View>
+    ),
+    [regionSearch, handleLocationPill, handleOpenPromote]
+  );
+
+  return (
+    <View style={styles.screen}>
+      <FlatList
+        ref={listRef}
+        data={filteredEvents}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
+        extraData={savedSet}
+        ListHeaderComponent={listHeader}
+        ListEmptyComponent={listEmpty}
+        ListFooterComponent={listFooter}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={5}
+        removeClippedSubviews={Platform.OS === 'android'}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={refreshData}
+            tintColor={THEME.red}
+            colors={[THEME.red, THEME.green]}
+          />
+        }
+      />
 
       <OptionPickerModal
         visible={countryModalOpen}
@@ -482,8 +557,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: THEME.red,
   },
-  cardsStack: {
-    gap: 14,
+  cardItemWrap: {
+    paddingHorizontal: 16,
+    marginBottom: 14,
+  },
+  emptyWrap: {
+    paddingHorizontal: 16,
   },
   emptyBox: {
     backgroundColor: THEME.surface,

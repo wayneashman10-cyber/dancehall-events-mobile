@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,7 +11,7 @@ interface BrandHeaderProps {
   showSubmitButton?: boolean;
 }
 
-export function BrandHeader({ showSubmitButton = true }: BrandHeaderProps) {
+export const BrandHeader = memo(function BrandHeader({ showSubmitButton = true }: BrandHeaderProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, signOut } = useAuth();
@@ -87,7 +87,7 @@ export function BrandHeader({ showSubmitButton = true }: BrandHeaderProps) {
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   wrapper: {

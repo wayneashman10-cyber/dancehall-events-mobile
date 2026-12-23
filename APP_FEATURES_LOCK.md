@@ -41,7 +41,7 @@
   - `assets/images/android-icon-foreground.png` — 1024×1024 transparent background, optically centered and padded inside Android's 66% circular adaptive-icon safe zone so nothing clips.
   - `assets/images/splash-icon.png` — 1024×1024 centered logo for the splash screen.
   - `assets/images/favicon.png` — 64×64 web favicon matching the official logo.
-- **`app.json` icon, version & OTA config:** Keep `expo.version: "1.0.3"`, `expo.runtimeVersion: { "policy": "appVersion" }`, `expo.icon: "./assets/images/icon.png"`, `expo.android.adaptiveIcon.foregroundImage: "./assets/images/android-icon-foreground.png"`, `expo.android.adaptiveIcon.backgroundColor: "#FFFFFF"`, `expo.web.favicon: "./assets/images/favicon.png"`, `expo-splash-screen` image `"./assets/images/splash-icon.png"`, `expo.android.package: "com.dancehallevents.app"`, `expo-updates`, and `eas.json` `preview` channel.
+- **`app.json` icon, version & OTA config:** Keep `expo.version: "1.0.4"`, `expo.android.versionCode: 4`, `expo.runtimeVersion: { "policy": "appVersion" }`, `expo.icon: "./assets/images/icon.png"`, `expo.android.adaptiveIcon.foregroundImage: "./assets/images/android-icon-foreground.png"`, `expo.android.adaptiveIcon.backgroundColor: "#FFFFFF"`, `expo.web.favicon: "./assets/images/favicon.png"`, `expo-splash-screen` image `"./assets/images/splash-icon.png"`, `expo.android.package: "com.dancehallevents.app"`, `expo-updates`, and `eas.json` `preview` channel.
 
 ---
 

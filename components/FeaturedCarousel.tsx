@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Dimensions,
   ImageBackground,
@@ -26,21 +26,26 @@ interface FeaturedCarouselProps {
   onPressEvent: (event: DancehallEvent) => void;
 }
 
-function FeaturedSlide({
+const FeaturedSlide = memo(function FeaturedSlide({
   event,
-  onPress,
+  onPressEvent,
 }: {
   event: DancehallEvent;
-  onPress: () => void;
+  onPressEvent: (event: DancehallEvent) => void;
 }) {
   const [imgErr, setImgErr] = useState(false);
   const colors = FLYER_GRADIENTS[event.styleClass] ?? FLYER_GRADIENTS.default;
+  const slideImageUri = event.flyerThumb ?? event.flyerImage;
 
   useEffect(() => {
     setImgErr(false);
-  }, [event.flyerImage]);
+  }, [slideImageUri]);
 
-  const showImg = Boolean(event.flyerImage) && !imgErr;
+  const handlePress = useCallback(() => {
+    onPressEvent(event);
+  }, [onPressEvent, event]);
+
+  const showImg = Boolean(slideImageUri) && !imgErr;
 
   const content = (
     <>
@@ -83,14 +88,14 @@ function FeaturedSlide({
 
   return (
     <Pressable
-      onPress={onPress}
+      onPress={handlePress}
       style={({ pressed }) => [styles.slideCard, pressed && { opacity: 0.94 }]}
       accessibilityRole="button"
       accessibilityLabel={`Featured event: ${event.title}`}
     >
       {showImg ? (
         <ImageBackground
-          source={{ uri: event.flyerImage }}
+          source={{ uri: slideImageUri }}
           resizeMode="cover"
           style={styles.slideBg}
           onError={() => setImgErr(true)}
@@ -116,21 +121,27 @@ function FeaturedSlide({
       )}
     </Pressable>
   );
-}
+});
 
-export function FeaturedCarousel({ events, onPressEvent }: FeaturedCarouselProps) {
+export const FeaturedCarousel = memo(function FeaturedCarousel({
+  events,
+  onPressEvent,
+}: FeaturedCarouselProps) {
   const [activeIndex, setActiveIndex] = useState(0);
-  const slides = events.slice(0, 12);
+  const slides = useMemo(() => events.slice(0, 12), [events]);
+
+  const handleMomentumScrollEnd = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const offsetX = e.nativeEvent.contentOffset.x;
+      const idx = Math.round(offsetX / SNAP_INTERVAL);
+      if (idx >= 0 && idx < slides.length) {
+        setActiveIndex((prev) => (prev === idx ? prev : idx));
+      }
+    },
+    [slides.length]
+  );
 
   if (slides.length === 0) return null;
-
-  const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const offsetX = e.nativeEvent.contentOffset.x;
-    const idx = Math.round(offsetX / SNAP_INTERVAL);
-    if (idx !== activeIndex && idx >= 0 && idx < slides.length) {
-      setActiveIndex(idx);
-    }
-  };
 
   return (
     <View style={styles.wrap}>
@@ -140,22 +151,22 @@ export function FeaturedCarousel({ events, onPressEvent }: FeaturedCarouselProps
           <Text style={styles.sectionTitle}>FEATURED SPOTLIGHT</Text>
         </View>
         <Text style={styles.countText}>
-          {activeIndex + 1} / {slides.length}
+          {Math.min(activeIndex + 1, slides.length)} / {slides.length}
         </Text>
       </View>
 
       <ScrollView
         horizontal
+        nestedScrollEnabled={true}
         showsHorizontalScrollIndicator={false}
         decelerationRate="fast"
         snapToInterval={SNAP_INTERVAL}
         snapToAlignment="start"
         contentContainerStyle={styles.scrollContent}
-        onScroll={handleScroll}
-        scrollEventThrottle={32}
+        onMomentumScrollEnd={handleMomentumScrollEnd}
       >
         {slides.map((ev) => (
-          <FeaturedSlide key={ev.id} event={ev} onPress={() => onPressEvent(ev)} />
+          <FeaturedSlide key={ev.id} event={ev} onPressEvent={onPressEvent} />
         ))}
       </ScrollView>
 
@@ -171,7 +182,7 @@ export function FeaturedCarousel({ events, onPressEvent }: FeaturedCarouselProps
       ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   wrap: {

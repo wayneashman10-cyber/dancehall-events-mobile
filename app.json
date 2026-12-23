@@ -3,7 +3,7 @@
     "name": "DancehallEvents.com",
     "slug": "dancehall-events-mobile",
     "owner": "wayneashman10s-team",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -20,6 +20,7 @@
     },
     "android": {
       "package": "com.dancehallevents.app",
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
