@@ -35,13 +35,19 @@
 - **Server-side Gemini Auto-Fill with offline fallback:** `utils/flyerAutoFill.ts` posts to `/wp-json/dhe/v1/autofill` and falls back to local parsing when offline, mapping every field (`title`, `flyerHeadline`, `country`, `location`, `venueName`, `dateLabel`, `doorsTime`, `when`, `category`, `price`, `ticketDetails`, `sound`, `organizer`, `ageLimit`, `dressCode`, concise `description`) into its dedicated form input—never dumping structured fields into `description`.
 
 ### Branding & App Icons
-- **Custom launcher icons:** Keep `assets/icon.png` (1024×1024 solid `#FFFFFF` background, optically centered red calendar + megaphone logo) and `assets/adaptive-icon.png` (1024×1024 transparent background, optically centered inside Android's 66% circular safe zone).
-- **`app.json` icon & OTA config:** Keep `expo.icon: "./assets/icon.png"`, `expo.android.adaptiveIcon.foregroundImage: "./assets/adaptive-icon.png"`, `expo.android.adaptiveIcon.backgroundColor: "#FFFFFF"`, `expo.web.favicon: "./assets/icon.png"`, `expo.android.package: "com.dancehallevents.app"`, `expo-updates`, and `eas.json` `preview` channel.
+- **Custom Dancehall Events logo & icons (strictly MUST KEEP — never revert to Expo defaults):**
+  - `assets/images/dancehall-logo-master.png` — permanent 1024×1024 transparent master copy of the official Dancehall Events red calendar + megaphone logo.
+  - `assets/images/icon.png` — 1024×1024 solid `#FFFFFF` background, optically centered logo.
+  - `assets/images/android-icon-foreground.png` — 1024×1024 transparent background, optically centered and padded inside Android's 66% circular adaptive-icon safe zone so nothing clips.
+  - `assets/images/splash-icon.png` — 1024×1024 centered logo for the splash screen.
+  - `assets/images/favicon.png` — 64×64 web favicon matching the official logo.
+- **`app.json` icon, version & OTA config:** Keep `expo.version: "1.0.3"`, `expo.runtimeVersion: { "policy": "appVersion" }`, `expo.icon: "./assets/images/icon.png"`, `expo.android.adaptiveIcon.foregroundImage: "./assets/images/android-icon-foreground.png"`, `expo.android.adaptiveIcon.backgroundColor: "#FFFFFF"`, `expo.web.favicon: "./assets/images/favicon.png"`, `expo-splash-screen` image `"./assets/images/splash-icon.png"`, `expo.android.package: "com.dancehallevents.app"`, `expo-updates`, and `eas.json` `preview` channel.
 
 ---
 
 ## DO NOT INCLUDE (Removed / Deprecated)
 
+- **Default Expo placeholder icons:** Never overwrite or revert `assets/images/icon.png`, `assets/images/android-icon-foreground.png`, `assets/images/splash-icon.png`, `assets/images/favicon.png`, or `assets/images/dancehall-logo-master.png` back to Expo default/template placeholder graphics.
 - **Double-row / 2-flyers-per-row grid layout:** Do **not** render two event flyers side-by-side in one row; keep the events feed single-column (1 flyer per row).
 - **Outside-the-card "All Events" / horizontal quick filter chip bar on Events (`app/(tabs)/index.tsx`):** Do **not** re-add the `QUICK_CHIPS` horizontal pill bar (`All Upcoming`, `Tonight`, `Tomorrow`, `This Weekend`, `Sound Clashes`, `Stage Shows`, `Saved`) below `searchCard`. Keep Country, Location, and When filters strictly inside the top search card only.
 - **Firebase / Firestore:** Do **not** add Firebase Auth or Firestore; WordPress REST API + AsyncStorage is the backend and offline cache layer.

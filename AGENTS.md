@@ -37,6 +37,7 @@ Docs: https://docs.expo.dev/eas/index.md
 ## Rules
 
 - **Feature Lock Guardrail ([APP_FEATURES_LOCK.md](./APP_FEATURES_LOCK.md)):** Before every commit, `eas update`, or `eas build`, check `git diff` against `APP_FEATURES_LOCK.md` to confirm zero **MUST KEEP** items were dropped or broken and zero **DO NOT INCLUDE** items were reintroduced. Only make additive or targeted edits unless the user explicitly instructs you to remove an item.
+- **Custom Brand Icons Locked (MUST KEEP):** The Dancehall Events logo and icon assets in `assets/images/` (`dancehall-logo-master.png`, `icon.png`, `android-icon-foreground.png`, `splash-icon.png`, `favicon.png`) and their `app.json` paths are strictly **MUST KEEP** — never revert them to Expo default placeholder icons.
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
