@@ -10,8 +10,8 @@
 ## MUST KEEP (Never Remove or Break)
 
 ### Navigation & Layout Chrome
-- **Top login / registration bar:** Must remain visible and mounted across screens (never hidden or dropped during header refactors).
-- **Bottom navigation bar:** Must remain visible and mounted across tabs (`Events`, `Sounds`, `Venues`, `Promote`), using `useSafeAreaInsets().bottom` for dynamic height and `paddingBottom` in `app/(tabs)/_layout.tsx` so Android edge-to-edge system navigation bars (3-button or gesture) and iOS home indicators never cover it.
+- **Top login / registration + `+ Promote` bar:** Must remain visible and mounted across screens in `components/BrandHeader.tsx` (never hidden or dropped during header refactors), with `+ Promote` positioned in the top bar next to Sign In / Register.
+- **Bottom navigation bar (strictly 4 single-line tabs):** Must remain visible and mounted across tabs in exact order: `Events`, `Organizers`, `Venues`, `Sound Systems` (all single-line `numberOfLines={1}` labels), with `Promote` hidden via `href: null` in `app/(tabs)/_layout.tsx` (kept routable for `+ Promote` header button and deep links), using `useSafeAreaInsets().bottom` for dynamic height and `paddingBottom` so Android edge-to-edge system navigation bars (3-button or gesture) and iOS home indicators never cover it.
 
 ### Authentication & Password Recovery
 - **Standard WordPress login:** `POST https://dancehallevents.com/wp-json/dhe/v1/auth/login`.
@@ -21,14 +21,14 @@
 
 ### Live WordPress Sync & Offline Cache
 - **Full paginated WordPress REST sync:** Fetch live `event_listing`, `event_organizers`, `event_venues`, and `sound_systems` from `https://www.dancehallevents.com/wp-json/wp/v2/` (using `?_embed` for featured flyer images and taxonomies; scoping `event_venues` to `?_embed=wp:featuredmedia` to avoid recursive taxonomy self-embedding) with AsyncStorage offline caching (`@dancehallevents:wp_cache_v3`) and local bookmarks (`savedIds`).
-- **Pull-to-refresh:** Keep `RefreshControl` wired to live refresh across `app/(tabs)/index.tsx`, `app/(tabs)/sounds.tsx`, and `app/(tabs)/venues.tsx`.
+- **Pull-to-refresh:** Keep `RefreshControl` wired to live refresh across `app/(tabs)/index.tsx`, `app/(tabs)/organizers.tsx`, `app/(tabs)/sounds.tsx`, and `app/(tabs)/venues.tsx`.
 - **Organizer matching priority:** Always prioritize `acf.assigned_organizer` (`organizerWpId`, e.g., Flex Nation Entertainment `#10509`) before falling back to content/HTML scraping.
 
 ### Discovery & Event Detail Modules
-- **Featured Events carousel (`components/FeaturedCarousel.tsx`, `acf.featured_event`):** Keep the horizontal Featured Events spotlight carousel powered by `acf.featured_event` mounted on `app/(tabs)/index.tsx`.
-- **Single-column EventCard feed:** Keep the main events list strictly 1 flyer card per row (`EventCard`).
+- **Featured Events carousel (`components/FeaturedCarousel.tsx`, `acf.featured_event`):** Keep the horizontal Featured Events spotlight carousel powered by `acf.featured_event` mounted on `app/(tabs)/index.tsx` (memoized with `nestedScrollEnabled={true}` and `onMomentumScrollEnd` dot updates).
+- **Single-column virtualized `FlatList` EventCard feed:** Keep the main events list strictly 1 flyer card per row (`EventCard`, `React.memo`), rendered inside a virtualized `FlatList` (`initialNumToRender={6}`, `maxToRenderPerBatch={6}`, `windowSize={5}`, `removeClippedSubviews` on Android) using lightweight `flyerThumb` thumbnails (`medium` / `medium_large`) for cards and full-res `flyerImage` for Event Detail.
 - **Event Detail cross-linking:** Keep **Related Featured Events** and **More Events from This Organizer** sections mounted on `app/event/[id].tsx`.
-- **Flyer image rendering:** Render real uploaded/WordPress `flyerImage` when available (in `EventCard`, `FeaturedCarousel`, `app/event/[id].tsx`, and `PromoteScreen` live preview), falling back cleanly to `FLYER_GRADIENTS` if absent or if image loading fails.
+- **Flyer image rendering:** Render real uploaded/WordPress `flyerImage`/`flyerThumb` when available (in `EventCard`, `FeaturedCarousel`, `app/event/[id].tsx`, and `PromoteScreen` live preview), falling back cleanly to `FLYER_GRADIENTS` if absent or if image loading fails.
 
 ### Promote Form & AI Auto-Fill
 - **Gallery flyer upload:** Keep `expo-image-picker` gallery flyer selection (`assets/icon` / photo library permission in `app.json`) on `app/(tabs)/promote.tsx`.
@@ -41,12 +41,13 @@
   - `assets/images/android-icon-foreground.png` — 1024×1024 transparent background, optically centered and padded inside Android's 66% circular adaptive-icon safe zone so nothing clips.
   - `assets/images/splash-icon.png` — 1024×1024 centered logo for the splash screen.
   - `assets/images/favicon.png` — 64×64 web favicon matching the official logo.
-- **`app.json` icon, version & OTA config:** Keep `expo.version: "1.0.4"`, `expo.android.versionCode: 4`, `expo.runtimeVersion: { "policy": "appVersion" }`, `expo.icon: "./assets/images/icon.png"`, `expo.android.adaptiveIcon.foregroundImage: "./assets/images/android-icon-foreground.png"`, `expo.android.adaptiveIcon.backgroundColor: "#FFFFFF"`, `expo.web.favicon: "./assets/images/favicon.png"`, `expo-splash-screen` image `"./assets/images/splash-icon.png"`, `expo.android.package: "com.dancehallevents.app"`, `expo-updates`, and `eas.json` `preview` channel.
+- **`app.json` icon, version & OTA config:** Keep `expo.version: "1.0.3"`, `expo.runtimeVersion: { "policy": "appVersion" }`, `expo.icon: "./assets/images/icon.png"`, `expo.android.adaptiveIcon.foregroundImage: "./assets/images/android-icon-foreground.png"`, `expo.android.adaptiveIcon.backgroundColor: "#FFFFFF"`, `expo.web.favicon: "./assets/images/favicon.png"`, `expo-splash-screen` image `"./assets/images/splash-icon.png"`, `expo.android.package: "com.dancehallevents.app"`, `expo-updates`, and `eas.json` `preview` channel.
 
 ---
 
 ## DO NOT INCLUDE (Removed / Deprecated)
 
+- **Promote tab in bottom navigation bar:** Keep `promote` hidden (`href: null`) from the bottom bar; keep `+ Promote` in the top header next to Login/Register instead.
 - **Default Expo placeholder icons:** Never overwrite or revert `assets/images/icon.png`, `assets/images/android-icon-foreground.png`, `assets/images/splash-icon.png`, `assets/images/favicon.png`, or `assets/images/dancehall-logo-master.png` back to Expo default/template placeholder graphics.
 - **Double-row / 2-flyers-per-row grid layout:** Do **not** render two event flyers side-by-side in one row; keep the events feed single-column (1 flyer per row).
 - **Outside-the-card "All Events" / horizontal quick filter chip bar on Events (`app/(tabs)/index.tsx`):** Do **not** re-add the `QUICK_CHIPS` horizontal pill bar (`All Upcoming`, `Tonight`, `Tomorrow`, `This Weekend`, `Sound Clashes`, `Stage Shows`, `Saved`) below `searchCard`. Keep Country, Location, and When filters strictly inside the top search card only.

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet, Text } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +8,7 @@ import { THEME } from '@/constants/theme';
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
-  const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 20 : 8);
+  const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 20 : 10);
   const tabBarHeight = 58 + bottomInset;
 
   return (
@@ -18,10 +18,20 @@ export default function TabLayout() {
         tabBarHideOnKeyboard: Platform.OS === 'android',
         tabBarActiveTintColor: THEME.red,
         tabBarInactiveTintColor: THEME.muted,
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '700',
+        tabBarItemStyle: {
+          paddingHorizontal: 2,
         },
+        tabBarLabel: ({ color, children }) => (
+          <Text
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+            style={[styles.tabLabel, { color }]}
+          >
+            {children}
+          </Text>
+        ),
         tabBarStyle: {
           backgroundColor: THEME.surface,
           borderTopColor: THEME.border,
@@ -46,12 +56,12 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="sounds"
+        name="organizers"
         options={{
-          title: 'Sounds',
+          title: 'Organizers',
           tabBarIcon: ({ focused }) => (
             <Ionicons
-              name={focused ? 'volume-high' : 'volume-high-outline'}
+              name={focused ? 'people' : 'people-outline'}
               size={22}
               color={focused ? THEME.red : THEME.muted}
             />
@@ -72,18 +82,33 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="promote"
+        name="sounds"
         options={{
-          title: 'Promote',
+          title: 'Sound Systems',
           tabBarIcon: ({ focused }) => (
             <Ionicons
-              name={focused ? 'add-circle' : 'add-circle-outline'}
-              size={24}
+              name={focused ? 'volume-high' : 'volume-high-outline'}
+              size={22}
               color={focused ? THEME.red : THEME.muted}
             />
           ),
         }}
       />
+      <Tabs.Screen
+        name="promote"
+        options={{
+          title: 'Promote',
+          href: null,
+        }}
+      />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  tabLabel: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+});

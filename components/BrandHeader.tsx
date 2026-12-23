@@ -18,10 +18,10 @@ export const BrandHeader = memo(function BrandHeader({ showSubmitButton = true }
 
   return (
     <View style={[styles.wrapper, { paddingTop: Math.max(insets.top, 10) }]}>
-      {/* Persistent Top Login / Registration Bar */}
+      {/* Persistent Top Login / Registration + Promote Bar */}
       <View style={styles.authBar}>
         {user ? (
-          <>
+          <View style={styles.authLeftGroup}>
             <View style={styles.userPill}>
               <Ionicons name="person-circle" size={15} color={THEME.green} />
               <Text style={styles.userName} numberOfLines={1}>
@@ -32,58 +32,53 @@ export const BrandHeader = memo(function BrandHeader({ showSubmitButton = true }
               <Ionicons name="log-out-outline" size={14} color={THEME.muted} />
               <Text style={styles.authLink}>Sign Out</Text>
             </Pressable>
-          </>
+          </View>
         ) : (
-          <>
-            <Text style={styles.authPromoText} numberOfLines={1}>
-              Promoters & Fans
-            </Text>
-            <View style={styles.authActions}>
-              <Pressable
-                onPress={() => router.push('/login')}
-                hitSlop={8}
-                style={styles.authAction}
-                accessibilityRole="button"
-                accessibilityLabel="Sign in"
-              >
-                <Ionicons name="log-in-outline" size={14} color={THEME.ink} />
-                <Text style={styles.authLinkStrong}>Sign In</Text>
-              </Pressable>
-              <Text style={styles.authDivider}>•</Text>
-              <Pressable
-                onPress={() =>
-                  router.push({ pathname: '/login', params: { mode: 'register' } })
-                }
-                hitSlop={8}
-                style={styles.authAction}
-                accessibilityRole="button"
-                accessibilityLabel="Register account"
-              >
-                <Text style={styles.authRegisterLink}>Register</Text>
-              </Pressable>
-            </View>
-          </>
+          <View style={styles.authActions}>
+            <Pressable
+              onPress={() => router.push('/login')}
+              hitSlop={8}
+              style={styles.authAction}
+              accessibilityRole="button"
+              accessibilityLabel="Sign in"
+            >
+              <Ionicons name="log-in-outline" size={14} color={THEME.ink} />
+              <Text style={styles.authLinkStrong}>Sign In</Text>
+            </Pressable>
+            <Text style={styles.authDivider}>•</Text>
+            <Pressable
+              onPress={() =>
+                router.push({ pathname: '/login', params: { mode: 'register' } })
+              }
+              hitSlop={8}
+              style={styles.authAction}
+              accessibilityRole="button"
+              accessibilityLabel="Register account"
+            >
+              <Text style={styles.authRegisterLink}>Register</Text>
+            </Pressable>
+          </View>
         )}
+
+        {showSubmitButton ? (
+          <Pressable
+            onPress={() => router.navigate('/promote')}
+            style={({ pressed }) => [styles.promoteBtn, pressed && styles.submitBtnPressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Promote an event"
+          >
+            <Text style={styles.promoteText}>+ Promote</Text>
+          </Pressable>
+        ) : null}
       </View>
 
-      {/* Brand & Quick Submit Row */}
+      {/* Brand Row */}
       <View style={styles.inner}>
         <Pressable onPress={() => router.navigate('/')} style={styles.brandRow}>
           <Text style={styles.brandRed}>Dancehall</Text>
           <Text style={styles.brandGreen}>Events</Text>
           <Text style={styles.brandDot}>.com</Text>
         </Pressable>
-
-        {showSubmitButton ? (
-          <Pressable
-            onPress={() => router.navigate('/promote')}
-            style={({ pressed }) => [styles.submitBtn, pressed && styles.submitBtnPressed]}
-            accessibilityRole="button"
-            accessibilityLabel="Submit an event"
-          >
-            <Text style={styles.submitText}>+ Submit Event</Text>
-          </Pressable>
-        ) : null}
       </View>
     </View>
   );
@@ -102,15 +97,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     paddingBottom: 6,
     borderBottomWidth: 1,
     borderBottomColor: THEME.surfaceMuted,
   },
-  authPromoText: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: THEME.subtle,
-    flexShrink: 1,
+  authLeftGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+    minWidth: 0,
   },
   authActions: {
     flexDirection: 'row',
@@ -145,13 +142,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    flex: 1,
-    marginRight: 8,
+    flexShrink: 1,
   },
   userName: {
     fontSize: 12,
     fontWeight: '800',
     color: THEME.ink,
+    flexShrink: 1,
   },
   inner: {
     flexDirection: 'row',
@@ -181,19 +178,19 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
     color: THEME.ink,
   },
-  submitBtn: {
+  promoteBtn: {
     backgroundColor: THEME.red,
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    borderRadius: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 8,
   },
   submitBtnPressed: {
     backgroundColor: THEME.redDark,
     transform: [{ scale: 0.98 }],
   },
-  submitText: {
+  promoteText: {
     color: '#ffffff',
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '800',
   },
 });
