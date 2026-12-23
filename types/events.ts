@@ -53,10 +53,16 @@ export interface SoundSystem {
   specialty: string;
   selectors: string;
   bio: string;
+  fullBio?: string;
   verified: boolean;
   accentStyle: FlyerStyle;
   imageUrl?: string;
   url?: string;
+  website?: string;
+  instagram?: string;
+  facebook?: string;
+  email?: string;
+  phone?: string;
 }
 
 export interface Organizer {
@@ -67,9 +73,15 @@ export interface Organizer {
   country: EventCountry;
   focus: string;
   bio: string;
+  fullBio?: string;
   verified: boolean;
   imageUrl?: string;
   url?: string;
+  website?: string;
+  instagram?: string;
+  facebook?: string;
+  email?: string;
+  phone?: string;
 }
 
 export interface Venue {
@@ -82,8 +94,14 @@ export interface Venue {
   capacity: string;
   vibeTags: string[];
   description: string;
+  fullBio?: string;
   imageUrl?: string;
   url?: string;
+  website?: string;
+  instagram?: string;
+  facebook?: string;
+  email?: string;
+  phone?: string;
 }
 
 export interface PromoterPlan {

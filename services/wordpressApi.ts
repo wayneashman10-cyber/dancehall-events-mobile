@@ -758,6 +758,21 @@ function truncateText(text: string, maxLen = 240): string {
   return `${(lastSpace > 0 ? sliced.slice(0, lastSpace) : sliced).trim()}…`;
 }
 
+function extractProfileLinks(post: WpPost): {
+  website?: string;
+  instagram?: string;
+  facebook?: string;
+  email?: string;
+  phone?: string;
+} {
+  const website = getMetaString(post, ['website', 'website_url', 'official_website', 'site_url']) || undefined;
+  const instagram = getMetaString(post, ['instagram', 'instagram_url', 'ig', 'instagram_handle']) || undefined;
+  const facebook = getMetaString(post, ['facebook', 'facebook_url', 'fb']) || undefined;
+  const email = getMetaString(post, ['email', 'contact_email', 'booking_email']) || undefined;
+  const phone = getMetaString(post, ['phone', 'contact_phone', 'booking_phone', 'telephone']) || undefined;
+  return { website, instagram, facebook, email, phone };
+}
+
 export function mapWpPostToSoundSystem(post: WpPost): SoundSystem | null {
   const name = decodeHtmlEntities(post.title?.rendered ?? '').trim();
   if (!name || PLACEHOLDER_TITLES.has(name.toLowerCase())) return null;
@@ -801,6 +816,7 @@ export function mapWpPostToSoundSystem(post: WpPost): SoundSystem | null {
   const bio = truncateText(
     plainText || `${name} is a featured dancehall sound system on DancehallEvents.com.`
   );
+  const links = extractProfileLinks(post);
 
   return {
     id: `wp-snd-${post.id}`,
@@ -811,10 +827,12 @@ export function mapWpPostToSoundSystem(post: WpPost): SoundSystem | null {
     specialty,
     selectors,
     bio,
+    fullBio: plainText || undefined,
     verified: hasRichBio || Boolean(post.featured_media),
     accentStyle: pickStyleClass(post.id),
     imageUrl: extractFeaturedImageUrl(post),
     url: post.link,
+    ...links,
   };
 }
 
@@ -822,6 +840,7 @@ export function mapWpPostToOrganizer(post: WpPost): Organizer | null {
   const name = decodeHtmlEntities(post.title?.rendered ?? '').trim();
   if (!name || PLACEHOLDER_TITLES.has(name.toLowerCase())) return null;
 
+  const fullContent = stripHtml(post.content?.rendered || post.excerpt?.rendered || '');
   const plainText = stripHtml(post.excerpt?.rendered || post.content?.rendered || '');
   const terms = extractEmbeddedTerms(post);
   const locationTaxonomies = extractLocationTaxonomies(terms);
@@ -856,6 +875,7 @@ export function mapWpPostToOrganizer(post: WpPost): Organizer | null {
   const bio = truncateText(
     plainText || `${name} is a dancehall organizer and promoter featured on DancehallEvents.com.`
   );
+  const links = extractProfileLinks(post);
 
   return {
     id: `wp-org-${post.id}`,
@@ -865,9 +885,11 @@ export function mapWpPostToOrganizer(post: WpPost): Organizer | null {
     country,
     focus,
     bio,
+    fullBio: fullContent || plainText || undefined,
     verified: hasRichBio || Boolean(post.featured_media),
     imageUrl: extractFeaturedImageUrl(post),
     url: post.link,
+    ...links,
   };
 }
 
@@ -920,6 +942,7 @@ export function mapWpPostToVenue(post: WpPost): Venue | null {
   const description = truncateText(
     plainText || `${name} is a dancehall event venue listed on DancehallEvents.com.`
   );
+  const links = extractProfileLinks(post);
 
   return {
     id: `wp-ven-${post.id}`,
@@ -931,8 +954,10 @@ export function mapWpPostToVenue(post: WpPost): Venue | null {
     capacity,
     vibeTags: vibeTags.slice(0, 3),
     description,
+    fullBio: plainText || undefined,
     imageUrl: extractFeaturedImageUrl(post),
     url: post.link,
+    ...links,
   };
 }
 

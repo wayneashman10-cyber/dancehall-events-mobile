@@ -98,7 +98,7 @@ export default function EventDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { events, getEventById, isSaved, toggleSave } = useEvents();
+  const { events, soundSystems, organizers, getEventById, isSaved, toggleSave } = useEvents();
 
   const [rsvped, setRsvped] = useState(false);
   const [imageError, setImageError] = useState(false);
@@ -108,6 +108,38 @@ export default function EventDetailScreen() {
   useEffect(() => {
     setImageError(false);
   }, [event?.flyerImage]);
+
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/');
+    }
+  };
+
+  const matchedOrganizer = useMemo(() => {
+    if (!event) return undefined;
+    if (event.organizerWpId !== undefined) {
+      const byId = organizers.find((o) => o.wpId === event.organizerWpId);
+      if (byId) return byId;
+    }
+    const orgLower = event.organizer.trim().toLowerCase();
+    return organizers.find((o) => o.name.trim().toLowerCase() === orgLower);
+  }, [event, organizers]);
+
+  const matchedSound = useMemo(() => {
+    if (!event) return undefined;
+    if (event.soundWpIds && event.soundWpIds.length > 0) {
+      const byId = soundSystems.find(
+        (s) => s.wpId !== undefined && event.soundWpIds!.includes(s.wpId)
+      );
+      if (byId) return byId;
+    }
+    const soundLower = event.sound.trim().toLowerCase();
+    return soundSystems.find((s) =>
+      soundLower.includes(s.name.split('/')[0].trim().toLowerCase())
+    );
+  }, [event, soundSystems]);
 
   const moreFromOrganizer = useMemo(() => {
     if (!event) return [];
@@ -145,7 +177,7 @@ export default function EventDetailScreen() {
         <Ionicons name="alert-circle-outline" size={40} color={THEME.muted} />
         <Text style={styles.missingTitle}>Event Not Found</Text>
         <Text style={styles.missingSub}>This listing may have expired or been removed.</Text>
-        <Pressable onPress={() => router.back()} style={styles.backFallbackBtn}>
+        <Pressable onPress={handleBack} style={styles.backFallbackBtn}>
           <Text style={styles.backFallbackText}>Back to Events</Text>
         </Pressable>
       </View>
@@ -184,7 +216,7 @@ export default function EventDetailScreen() {
     <>
       <View style={styles.heroNav}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={handleBack}
           style={styles.circleBtn}
           accessibilityLabel="Go back"
         >
@@ -305,8 +337,12 @@ export default function EventDetailScreen() {
           <Text style={styles.blockHeading}>LINEUP & PROMOTER</Text>
           <View style={styles.entitiesGrid}>
             <Pressable
-              onPress={() => router.navigate('/sounds')}
-              style={styles.entityCard}
+              onPress={() =>
+                matchedSound
+                  ? router.push({ pathname: '/sound/[id]', params: { id: matchedSound.id } })
+                  : router.navigate('/sounds')
+              }
+              style={({ pressed }) => [styles.entityCard, pressed && { opacity: 0.88 }]}
             >
               <Ionicons name="volume-high" size={18} color={THEME.red} />
               <Text style={styles.entityCardLabel}>SOUND SYSTEM</Text>
@@ -314,8 +350,12 @@ export default function EventDetailScreen() {
             </Pressable>
 
             <Pressable
-              onPress={() => router.navigate('/sounds')}
-              style={styles.entityCard}
+              onPress={() =>
+                matchedOrganizer
+                  ? router.push({ pathname: '/organizer/[id]', params: { id: matchedOrganizer.id } })
+                  : router.navigate('/organizers')
+              }
+              style={({ pressed }) => [styles.entityCard, pressed && { opacity: 0.88 }]}
             >
               <Ionicons name="ticket" size={18} color={THEME.green} />
               <Text style={styles.entityCardLabel}>ORGANIZER</Text>

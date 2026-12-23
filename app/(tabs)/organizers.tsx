@@ -65,6 +65,16 @@ export default function OrganizersScreen() {
     return map;
   }, [organizers, events]);
 
+  const handleOpenOrganizer = useCallback(
+    (organizerId: string) => {
+      router.push({
+        pathname: '/organizer/[id]',
+        params: { id: organizerId },
+      });
+    },
+    [router]
+  );
+
   const handleOpenEvent = useCallback(
     (eventId: string) => {
       router.push({
@@ -90,7 +100,12 @@ export default function OrganizersScreen() {
 
       return (
         <View style={styles.cardWrap}>
-          <View style={styles.card}>
+          <Pressable
+            onPress={() => handleOpenOrganizer(org.id)}
+            style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+            accessibilityRole="button"
+            accessibilityLabel={`View organizer profile for ${org.name}`}
+          >
             <View style={styles.orgCardBody}>
               <View style={styles.orgTop}>
                 <View style={styles.orgAvatar}>
@@ -121,20 +136,29 @@ export default function OrganizersScreen() {
                 </Text>
                 {matching[0] ? (
                   <Pressable
-                    onPress={() => handleOpenEvent(matching[0].id)}
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      handleOpenEvent(matching[0].id);
+                    }}
+                    hitSlop={8}
                     style={styles.linkBtn}
                   >
                     <Text style={styles.linkBtnText}>Latest Event</Text>
                     <Ionicons name="arrow-forward" size={14} color={THEME.red} />
                   </Pressable>
-                ) : null}
+                ) : (
+                  <View style={styles.linkBtn}>
+                    <Text style={styles.linkBtnText}>View Profile</Text>
+                    <Ionicons name="arrow-forward" size={14} color={THEME.red} />
+                  </View>
+                )}
               </View>
             </View>
-          </View>
+          </Pressable>
         </View>
       );
     },
-    [eventsByOrganizer, handleOpenEvent]
+    [eventsByOrganizer, handleOpenOrganizer, handleOpenEvent]
   );
 
   const listHeader = useMemo(
@@ -306,6 +330,10 @@ const styles = StyleSheet.create({
     borderColor: THEME.border,
     overflow: 'hidden',
     ...CARD_SHADOW,
+  },
+  cardPressed: {
+    opacity: 0.94,
+    transform: [{ scale: 0.992 }],
   },
   orgCardBody: {
     padding: 15,

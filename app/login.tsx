@@ -86,11 +86,19 @@ export default function LoginScreen() {
     setFeedback(null);
     setShowBrowserFallback(false);
 
+    const handleClose = () => {
+      if (router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace('/');
+      }
+    };
+
     try {
       if (mode === 'login') {
         const res = await signIn(loginInput, passwordInput, useAppPassword);
         if (res.ok) {
-          router.back();
+          handleClose();
         } else {
           setFeedback({ type: 'error', text: res.message });
           if (res.routeUnavailable && !useAppPassword) {
@@ -100,7 +108,7 @@ export default function LoginScreen() {
       } else {
         const res = await register(loginInput, emailInput, passwordInput);
         if (res.ok) {
-          router.back();
+          handleClose();
         } else {
           setFeedback({ type: 'error', text: res.message });
           if (res.routeUnavailable) {
@@ -119,7 +127,11 @@ export default function LoginScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={styles.topNav}>
-        <Pressable onPress={() => router.back()} style={styles.closeBtn} accessibilityLabel="Close">
+        <Pressable
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          style={styles.closeBtn}
+          accessibilityLabel="Close"
+        >
           <Ionicons name="close" size={22} color={THEME.ink} />
         </Pressable>
         <View style={styles.brandRow}>

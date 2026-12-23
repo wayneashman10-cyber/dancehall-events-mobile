@@ -50,6 +50,27 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
+                name="organizer/[id]"
+                options={{
+                  headerShown: false,
+                  presentation: 'card',
+                }}
+              />
+              <Stack.Screen
+                name="venue/[id]"
+                options={{
+                  headerShown: false,
+                  presentation: 'card',
+                }}
+              />
+              <Stack.Screen
+                name="sound/[id]"
+                options={{
+                  headerShown: false,
+                  presentation: 'card',
+                }}
+              />
+              <Stack.Screen
                 name="login"
                 options={{
                   headerShown: false,

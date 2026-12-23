@@ -146,6 +146,7 @@ export default function SoundsScreen() {
           {/* Country Pills */}
           <ScrollView
             horizontal
+            nestedScrollEnabled={true}
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.pillsRow}
           >
@@ -178,7 +179,18 @@ export default function SoundsScreen() {
                 const colors = FLYER_GRADIENTS[sound.accentStyle] ?? FLYER_GRADIENTS.default;
 
                 return (
-                  <View key={sound.id} style={styles.card}>
+                  <Pressable
+                    key={sound.id}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/sound/[id]',
+                        params: { id: sound.id },
+                      })
+                    }
+                    style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View sound system profile for ${sound.name}`}
+                  >
                     <LinearGradient
                       colors={colors}
                       start={{ x: 0, y: 0 }}
@@ -217,7 +229,11 @@ export default function SoundsScreen() {
                           {matching.length} upcoming event{matching.length === 1 ? '' : 's'}
                         </Text>
                         <Pressable
-                          onPress={() => openEventsForTerm(sound.name)}
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            openEventsForTerm(sound.name);
+                          }}
+                          hitSlop={8}
                           style={styles.linkBtn}
                         >
                           <Text style={styles.linkBtnText}>See Events</Text>
@@ -225,7 +241,7 @@ export default function SoundsScreen() {
                         </Pressable>
                       </View>
                     </View>
-                  </View>
+                  </Pressable>
                 );
               })
             : filteredOrganizers.map((org) => {
@@ -236,13 +252,25 @@ export default function SoundsScreen() {
                   return ev.organizer.toLowerCase().includes(org.name.toLowerCase());
                 });
                 return (
-                  <View key={org.id} style={styles.card}>
+                  <Pressable
+                    key={org.id}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/organizer/[id]',
+                        params: { id: org.id },
+                      })
+                    }
+                    style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View organizer profile for ${org.name}`}
+                  >
                     <View style={styles.orgCardBody}>
                       <View style={styles.orgTop}>
                         <View style={styles.orgAvatar}>
                           <Text style={styles.orgInitials}>
                             {org.name
                               .split(' ')
+                              .filter(Boolean)
                               .slice(0, 2)
                               .map((w) => w[0])
                               .join('')
@@ -272,21 +300,28 @@ export default function SoundsScreen() {
                         </Text>
                         {matching[0] ? (
                           <Pressable
-                            onPress={() =>
+                            onPress={(e) => {
+                              e.stopPropagation();
                               router.push({
                                 pathname: '/event/[id]',
                                 params: { id: matching[0].id },
-                              })
-                            }
+                              });
+                            }}
+                            hitSlop={8}
                             style={styles.linkBtn}
                           >
                             <Text style={styles.linkBtnText}>Latest Event</Text>
                             <Ionicons name="arrow-forward" size={14} color={THEME.red} />
                           </Pressable>
-                        ) : null}
+                        ) : (
+                          <View style={styles.linkBtn}>
+                            <Text style={styles.linkBtnText}>View Profile</Text>
+                            <Ionicons name="arrow-forward" size={14} color={THEME.red} />
+                          </View>
+                        )}
                       </View>
                     </View>
-                  </View>
+                  </Pressable>
                 );
               })}
         </View>
@@ -401,6 +436,10 @@ const styles = StyleSheet.create({
     borderColor: THEME.border,
     overflow: 'hidden',
     ...CARD_SHADOW,
+  },
+  cardPressed: {
+    opacity: 0.94,
+    transform: [{ scale: 0.992 }],
   },
   soundBanner: {
     padding: 14,

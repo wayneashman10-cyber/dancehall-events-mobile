@@ -27,7 +27,8 @@
 ### Discovery & Event Detail Modules
 - **Featured Events carousel (`components/FeaturedCarousel.tsx`, `acf.featured_event`):** Keep the horizontal Featured Events spotlight carousel powered by `acf.featured_event` mounted on `app/(tabs)/index.tsx` (memoized with `nestedScrollEnabled={true}` and `onMomentumScrollEnd` dot updates).
 - **Single-column virtualized `FlatList` EventCard feed:** Keep the main events list strictly 1 flyer card per row (`EventCard`, `React.memo`), rendered inside a virtualized `FlatList` (`initialNumToRender={6}`, `maxToRenderPerBatch={6}`, `windowSize={5}`, `removeClippedSubviews` on Android) using lightweight `flyerThumb` thumbnails (`medium` / `medium_large`) for cards and full-res `flyerImage` for Event Detail.
-- **Event Detail cross-linking:** Keep **Related Featured Events** and **More Events from This Organizer** sections mounted on `app/event/[id].tsx`.
+- **Event Detail cross-linking:** Keep **Related Featured Events** and **More Events from This Organizer** sections mounted on `app/event/[id].tsx`, with Sound System and Organizer cards linking directly to `/sound/[id]` and `/organizer/[id]`.
+- **Clickable Organizer, Venue & Sound System profiles:** Keep every card on `app/(tabs)/organizers.tsx`, `app/(tabs)/venues.tsx`, and `app/(tabs)/sounds.tsx` tappable (`Pressable` with pressed feedback and `stopPropagation()` on nested actions), opening `app/organizer/[id].tsx`, `app/venue/[id].tsx`, and `app/sound/[id].tsx` with bio/details, image/logo, location, links/contact, and clickable associated upcoming events.
 - **Flyer image rendering:** Render real uploaded/WordPress `flyerImage`/`flyerThumb` when available (in `EventCard`, `FeaturedCarousel`, `app/event/[id].tsx`, and `PromoteScreen` live preview), falling back cleanly to `FLYER_GRADIENTS` if absent or if image loading fails.
 
 ### Promote Form & AI Auto-Fill

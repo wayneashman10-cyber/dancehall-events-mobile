@@ -81,6 +81,7 @@ export default function VenuesScreen() {
 
           <ScrollView
             horizontal
+            nestedScrollEnabled={true}
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.pillsRow}
           >
@@ -104,11 +105,23 @@ export default function VenuesScreen() {
             const venueEvents = events.filter(
               (ev) =>
                 ev.venueId === venue.id ||
+                (venue.wpId !== undefined && ev.venueWpId === venue.wpId) ||
                 ev.venueName.toLowerCase() === venue.name.toLowerCase()
             );
 
             return (
-              <View key={venue.id} style={styles.card}>
+              <Pressable
+                key={venue.id}
+                onPress={() =>
+                  router.push({
+                    pathname: '/venue/[id]',
+                    params: { id: venue.id },
+                  })
+                }
+                style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+                accessibilityRole="button"
+                accessibilityLabel={`View venue profile for ${venue.name}`}
+              >
                 <View style={styles.cardTop}>
                   <View style={styles.venueIcon}>
                     <Ionicons name="location" size={20} color={THEME.red} />
@@ -139,13 +152,17 @@ export default function VenuesScreen() {
                     {venueEvents.slice(0, 2).map((ev) => (
                       <Pressable
                         key={ev.id}
-                        onPress={() =>
+                        onPress={(e) => {
+                          e.stopPropagation();
                           router.push({
                             pathname: '/event/[id]',
                             params: { id: ev.id },
-                          })
-                        }
-                        style={styles.upcomingRow}
+                          });
+                        }}
+                        style={({ pressed }) => [
+                          styles.upcomingRow,
+                          pressed && { opacity: 0.85 },
+                        ]}
                       >
                         <View style={{ flex: 1 }}>
                           <Text style={styles.upcomingEventTitle} numberOfLines={1}>
@@ -160,7 +177,17 @@ export default function VenuesScreen() {
                     ))}
                   </View>
                 ) : null}
-              </View>
+
+                <View style={styles.cardFoot}>
+                  <Text style={styles.upcomingCount}>
+                    {venueEvents.length} upcoming event{venueEvents.length === 1 ? '' : 's'}
+                  </Text>
+                  <View style={styles.linkBtn}>
+                    <Text style={styles.linkBtnText}>View Profile</Text>
+                    <Ionicons name="arrow-forward" size={14} color={THEME.red} />
+                  </View>
+                </View>
+              </Pressable>
             );
           })}
         </View>
@@ -248,6 +275,34 @@ const styles = StyleSheet.create({
     padding: 15,
     gap: 10,
     ...CARD_SHADOW,
+  },
+  cardPressed: {
+    opacity: 0.94,
+    transform: [{ scale: 0.992 }],
+  },
+  cardFoot: {
+    marginTop: 4,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: THEME.surfaceMuted,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  upcomingCount: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: THEME.green,
+  },
+  linkBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  linkBtnText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: THEME.red,
   },
   cardTop: {
     flexDirection: 'row',
